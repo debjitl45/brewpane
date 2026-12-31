@@ -27,6 +27,7 @@ import static io.javelit.e2e.helpers.PlaywrightUtils.EXACT_MATCH;
 import static io.javelit.e2e.helpers.PlaywrightUtils.TEST_PROXY_PREFIX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_CLICK;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_COUNT;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SwitchPageE2ETest {
@@ -75,8 +76,15 @@ class SwitchPageE2ETest {
       page.getByText("Switch to Unregistered Page", EXACT_MATCH).click(WAIT_1_SEC_MAX_CLICK);
       // Verify error message appears
       assertThat(page.locator("jt-callout")).isVisible(WAIT_1_SEC_MAX);
-      assertThat(page.getByText("IllegalArgumentException").first()).isVisible(WAIT_1_SEC_MAX);
-      assertThat(page.getByText("This page is not registered").first()).isVisible(WAIT_1_SEC_MAX);
+      if (proxied) {
+        // visitors that come through a proxy are not developers: they must not see the details of an error
+        assertThat(page.getByText("Something went wrong").first()).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("IllegalArgumentException")).hasCount(0, WAIT_1_SEC_MAX_COUNT);
+        assertThat(page.getByText("This page is not registered")).hasCount(0, WAIT_1_SEC_MAX_COUNT);
+      } else {
+        assertThat(page.getByText("IllegalArgumentException").first()).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("This page is not registered").first()).isVisible(WAIT_1_SEC_MAX);
+      }
       // page did not change
       assertTrue(page.url().contains(pathPrefix + "/home"));
     });

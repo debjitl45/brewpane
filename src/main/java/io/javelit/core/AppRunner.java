@@ -17,7 +17,9 @@ package io.javelit.core;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -37,6 +39,10 @@ final class AppRunner {
 
   private static final Logger LOG = LoggerFactory.getLogger(AppRunner.class);
   private static final Pattern CLASSLOADER_MISMATCH_CLASSNAME_P = Pattern.compile("class (.*?) cannot be cast to");
+  // Calling Jt.rerun() again and again is a valid way to refresh a page regularly, so the total is not limited.
+  // Only a burst that is too fast for a regular refresh is treated as an endless loop.
+  private static final int MAX_RERUNS_IN_WINDOW = 500;
+  private static final long RERUN_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(5);
 
   private final @Nonnull AtomicReference<Reloader.AppEntrypoint> entrypointRef = new AtomicReference<>();
   private final @Nonnull Semaphore reloadAvailable = new Semaphore(1, true);
@@ -105,6 +111,36 @@ final class AppRunner {
       }
     }
 
+    int reruns = 0;
+    long windowStart = System.nanoTime();
+    while (runOnce(sessionId)) {
+      if (Thread.currentThread().isInterrupted()) {
+        LOG.info("Session {} is being closed. Ignoring the rerun request.", sessionId);
+        return;
+      }
+      final long now = System.nanoTime();
+      if (now - windowStart > RERUN_WINDOW_NANOS) {
+        windowStart = now;
+        reruns = 0;
+      }
+      reruns++;
+      if (reruns >= MAX_RERUNS_IN_WINDOW) {
+        LOG.error("Session {} asked for {} reruns in a row in less than {} seconds. Stopping the app run.",
+                  sessionId,
+                  reruns,
+                  TimeUnit.NANOSECONDS.toSeconds(RERUN_WINDOW_NANOS));
+        sendEndlessRerunFeedback(sessionId);
+        return;
+      }
+    }
+  }
+
+  /**
+   * Run the app from top to bottom, once.
+   *
+   * @return true if the app asked for a rerun
+   */
+  private boolean runOnce(final String sessionId) {
     boolean doRerun = false;
     Consumer<String> runAfterBreak = null;
     try {
@@ -125,10 +161,8 @@ final class AppRunner {
       } finally {
         Thread.currentThread().setContextClassLoader(originalClassLoader);
       }
-    } catch (Exception e) {
-      if (!(e instanceof DuplicateWidgetIDException || e instanceof BreakAndReloadAppException || e instanceof PageRunException)) {
-        LOG.error("Unexpected error type: {}", e.getClass(), e);
-      }
+    } catch (Throwable e) {
+      // not only Exception: an Error, such as AssertionError or NoClassDefFoundError, would be lost in the executor
       if (e instanceof BreakAndReloadAppException u) {
         runAfterBreak = u.runAfterBreak;
         doRerun = true;
@@ -142,20 +176,39 @@ final class AppRunner {
       } else {
         final Throwable t = unwrapException(e);
         // send error feedback as in-app components - their lifecycle is managed like all other components
-        sendUserFeedback(t);
         if (StateManager.isDeveloperSession(sessionId)) {
+          if (!(e instanceof DuplicateWidgetIDException || e instanceof PageRunException)) {
+            LOG.error("Unexpected error type: {}", e.getClass(), e);
+          }
+          sendErrorDetails(t);
           sendDeveloperFeedback(t);
+        } else {
+          // the details may reveal file names, queries or secrets - keep them in the log
+          final String reference = UUID.randomUUID().toString().substring(0, 8);
+          LOG.error("App run failed. Reference shown to the visitor: {}", reference, t);
+          Jt.error("Something went wrong. If you contact support, mention this reference: **%s**".formatted(reference))
+            .use();
         }
       }
     } finally {
       StateManager.endExecution();
     }
 
-    if (doRerun) {
-      if (runAfterBreak != null) {
-        runAfterBreak.accept(sessionId);
-      }
-      runApp(sessionId);
+    if (doRerun && runAfterBreak != null) {
+      runAfterBreak.accept(sessionId);
+    }
+    return doRerun;
+  }
+
+  private void sendEndlessRerunFeedback(final String sessionId) {
+    StateManager.beginExecution(sessionId, renderServer);
+    try {
+      Jt.error("""
+                   The app was stopped because it kept asking for a rerun. \s
+                   Check that `Jt.rerun()` is only called when something changed, for example after a click.
+                   """).use();
+    } finally {
+      StateManager.endExecution();
     }
   }
 
@@ -199,7 +252,7 @@ final class AppRunner {
     return m.find() ? m.group(1) : "unknown class";
   }
 
-  private static void sendUserFeedback(final Throwable error) {
+  private static void sendErrorDetails(final Throwable error) {
     final String exceptionSimpleName = error.getClass().getSimpleName();
     final String errorMessage = optional(error.getMessage()).orElse("[ no error message ]");
     final String stackTrace = stackTraceString(error);

@@ -35,6 +35,7 @@ import java.util.Base64;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,7 +51,9 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.mustachejava.DefaultMustacheFactory;
 import com.github.mustachejava.Mustache;
 import com.github.mustachejava.MustacheFactory;
@@ -118,6 +121,13 @@ public final class Server implements StateManager.RenderServer {
 
   private static final Logger LOG = LoggerFactory.getLogger(Server.class);
   public static final String SESSION_RECOVER_ID_KEY = "recoverSessionId";
+  // headers that proxies add to the requests they forward
+  private static final List<String> PROXY_HEADERS = List.of("Forwarded",
+                                                            "X-Forwarded-For",
+                                                            "X-Forwarded-Host",
+                                                            "X-Forwarded-Proto",
+                                                            "X-Forwarded-Prefix",
+                                                            "X-Real-IP");
   @VisibleForTesting public final int port;
   @VisibleForTesting public final String host;
   private final @Nonnull AppRunner appRunner;
@@ -128,6 +138,7 @@ public final class Server implements StateManager.RenderServer {
   private final @Nullable String originalUrl;
   private final @Nullable String basePath;
   private final Duration disconnectedSessionTTL;
+  private final boolean devMode;
   private boolean ready;
 
   private Undertow server;
@@ -209,6 +220,7 @@ public final class Server implements StateManager.RenderServer {
     // this is not the root path, this is only used to build media, ws and pages urls properly
     private @Nullable String basePath;
     private @Nullable String host;
+    private boolean devMode = true;
 
     private Builder(final @Nonnull Path appPath, final int port) {
       this.appPath = appPath;
@@ -269,6 +281,18 @@ public final class Server implements StateManager.RenderServer {
       return this;
     }
 
+    /**
+     * Whether developer features, such as error details and "Clear cache", are given to clients that connect from this
+     * machine without going through a proxy. True by default.
+     * <p>
+     * A proxy is recognised by the headers it adds. Pass false when the app is served by a proxy that runs on this
+     * machine and may not add any, otherwise all visitors look like the developer.
+     */
+    public Builder devMode(final boolean devMode) {
+      this.devMode = devMode;
+      return this;
+    }
+
     public void originalUrl(final @Nonnull String originalUrl) {
       this.originalUrl = originalUrl;
     }
@@ -311,6 +335,7 @@ public final class Server implements StateManager.RenderServer {
     this.originalUrl = builder.originalUrl;
     this.basePath = builder.basePath == null ? null : cleanBasePath(builder.basePath);
     this.disconnectedSessionTTL = builder.disconnectedSessionTTL;
+    this.devMode = builder.devMode;
 
     sessionsCleaner.scheduleAtFixedRate(() -> {
       try {
@@ -433,6 +458,12 @@ public final class Server implements StateManager.RenderServer {
       server.stop();
     }
     sessionsCleaner.shutdown();
+    // each session owns a thread - it must be stopped too, otherwise it can keep the JVM alive
+    sessions.forEach((sessionId, session) -> {
+      session.executor.shutdownNow();
+      StateManager.clearSession(sessionId);
+    });
+    sessions.clear();
   }
 
   private static HttpHandler resource(final @Nonnull ResourceManager resourceManager) {
@@ -474,11 +505,11 @@ public final class Server implements StateManager.RenderServer {
       final Session currentSession = Sessions.getOrCreateSession(exchange);
       final String xsrfToken = (String) currentSession.getAttribute(SESSION_XSRF_ATTRIBUTE);
       exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "text/html");
-      final boolean devMode = isLocalClient(exchange.getSourceAddress());
+      final boolean isDeveloper = devMode && isLocalClient(exchange);
       final String currentUrl = getCurrentUrl(exchange);
       final String basePath = extractBasePath(exchange);
 
-      exchange.getResponseSender().send(getIndexHtml(xsrfToken, devMode, currentUrl, basePath));
+      exchange.getResponseSender().send(getIndexHtml(xsrfToken, isDeveloper, currentUrl, basePath));
     }
   }
 
@@ -493,7 +524,7 @@ public final class Server implements StateManager.RenderServer {
   }
 
   private String extractBasePath(final @Nonnull HttpServerExchange exchange) {
-    final boolean isIgnoreBasePath = isLocalClient(exchange.getSourceAddress()) && exchange
+    final boolean isIgnoreBasePath = isLocalClient(exchange) && exchange
         .getQueryParameters()
         .containsKey("ignoreBasePath");
     if (basePath != null && !isIgnoreBasePath) {
@@ -664,7 +695,7 @@ public final class Server implements StateManager.RenderServer {
    */
   private static class OEmbedHandler implements HttpHandler {
     @Override
-    public void handleRequest(HttpServerExchange exchange) {
+    public void handleRequest(HttpServerExchange exchange) throws JsonProcessingException {
       exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
 
       // Parse query parameters
@@ -682,6 +713,14 @@ public final class Server implements StateManager.RenderServer {
         return;
       }
 
+      // Other schemes, such as javascript:, would run code in the page that embeds the iframe
+      final String lowerCaseUrl = url.toLowerCase(Locale.ROOT);
+      if (!lowerCaseUrl.startsWith("http://") && !lowerCaseUrl.startsWith("https://")) {
+        exchange.setStatusCode(StatusCodes.BAD_REQUEST);
+        exchange.getResponseSender().send("{\"error\":\"Parameter url must start with http:// or https://\"}");
+        return;
+      }
+
       // Only support JSON format (XML is rarely used)
       if (!"json".equalsIgnoreCase(format)) {
         exchange.setStatusCode(StatusCodes.NOT_IMPLEMENTED);
@@ -689,23 +728,17 @@ public final class Server implements StateManager.RenderServer {
         return;
       }
 
-      final String iframeHtml = iframeHtml(url, 600);
-
       // Build oEmbed JSON response
-      final String oembedJson = String.format("""
-                                                  {
-                                                    "title": "Javelit",
-                                                    "version": "1.0",
-                                                    "type": "rich",
-                                                    "provider_name": "Javelit",
-                                                    "provider_url": "https://javelit.io",
-                                                    "html": "%s"
-                                                  }""",
-                                              iframeHtml.replace("\"", "\\\"") // Escape double quotes for JSON
-      );
+      final Map<String, String> oembed = new LinkedHashMap<>();
+      oembed.put("title", "Javelit");
+      oembed.put("version", "1.0");
+      oembed.put("type", "rich");
+      oembed.put("provider_name", "Javelit");
+      oembed.put("provider_url", "https://javelit.io");
+      oembed.put("html", iframeHtml(url, 600));
 
       exchange.setStatusCode(StatusCodes.OK);
-      exchange.getResponseSender().send(oembedJson);
+      exchange.getResponseSender().send(Shared.OBJECT_MAPPER.writeValueAsString(oembed));
     }
   }
 
@@ -770,7 +803,21 @@ public final class Server implements StateManager.RenderServer {
                                                               uploadedFiles,
                                                               null,
                                                               null);
-        handleMessage(sessionId, componentUpdate);
+        final AppSession session = sessions.get(sessionId);
+        if (session == null) {
+          exchange.setStatusCode(StatusCodes.UNAUTHORIZED);
+          exchange.getResponseSender().send("Invalid session");
+          return;
+        }
+        // Use the thread of the session, like websocket messages do, so that two runs of a session never overlap.
+        // Do not wait for the run: the frontend gets the result via the websocket.
+        session.executor.execute(() -> {
+          try {
+            handleMessage(sessionId, componentUpdate);
+          } catch (Exception e) {
+            LOG.error("Error handling file upload message", e);
+          }
+        });
         exchange.setStatusCode(StatusCodes.OK);
       } catch (Exception e) {
         LOG.error("Error processing file upload", e);
@@ -879,7 +926,19 @@ public final class Server implements StateManager.RenderServer {
     }
   }
 
-  private static boolean isLocalClient(final @Nullable InetSocketAddress inetSocketAddress) {
+  private static boolean isLocalClient(final @Nonnull HttpServerExchange exchange) {
+    return isLocalClient(exchange.getSourceAddress(), name -> exchange.getRequestHeaders().getFirst(name));
+  }
+
+  /**
+   * @param header returns the value of a request header, or null if the header is absent
+   */
+  private static boolean isLocalClient(final @Nullable InetSocketAddress inetSocketAddress,
+                                       final @Nonnull UnaryOperator<String> header) {
+    if (PROXY_HEADERS.stream().anyMatch(name -> header.apply(name) != null)) {
+      // the address is the address of the proxy - the client can be anywhere
+      return false;
+    }
     try {
       return optional(inetSocketAddress)
           .map(InetSocketAddress::getAddress)
@@ -976,7 +1035,7 @@ public final class Server implements StateManager.RenderServer {
         throw new RuntimeException("Session did not provide a valid xsrf token: " + sessionId);
       }
       sessions.put(sessionId, AppSession.of(channel, xsrf, appSessionExecutor));
-      if (isLocalClient(channel.getSourceAddress())) {
+      if (devMode && isLocalClient(channel.getSourceAddress(), exchange::getRequestHeader)) {
         StateManager.registerDeveloperSession(sessionId);
       }
       // Send session ID to frontend immediately

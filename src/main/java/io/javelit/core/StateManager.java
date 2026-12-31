@@ -16,6 +16,7 @@
 package io.javelit.core;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -276,7 +277,9 @@ final class StateManager {
   }
 
   private static String prefixOf(final @Nonnull JtPage page) {
-    return page.urlPath() + "/";
+    // '#' ends the path in a URL, so the prefix of a page cannot match the keys of the pages below it.
+    // With '/', clearing /shop would also clear /shop/cart.
+    return page.urlPath() + "#";
   }
 
   static void registerCallback(final String sessionId, final String componentKey) {
@@ -329,6 +332,7 @@ final class StateManager {
 
     // run callback before everything else
     final String callbackComponentKey = internalSessionState.getCallbackComponentKey();
+    internalSessionState.setCallbackComponentKey(null);
     if (callbackComponentKey != null) {
       final JtComponent<?> jtComponent = LAST_EXECUTIONS.get(sessionId)
           .containerToComponents
@@ -673,7 +677,9 @@ final class StateManager {
     final InternalSessionState session = getCurrentSession();
     // NOTE: best would be to have a deep-copy-on-read map
     // here it's the responsibility of the user to not mutate the values inside this map
-    return new TypedMap(Map.copyOf(session.getUserVisibleComponentsState()), pagePrefix());
+    // not using Map.copyOf because it rejects null, and a widget without a value is stored as null
+    return new TypedMap(Collections.unmodifiableMap(new HashMap<>(session.getUserVisibleComponentsState())),
+                        pagePrefix());
   }
 
 

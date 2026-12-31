@@ -97,7 +97,13 @@ public abstract class JtComponentBuilder<B, T extends JtComponent<B>, SELF exten
       int i = 0;
       for (final Field field : fields) {
         final Object fieldValue = field.get(this);
-        values[i++] = fieldValue;
+        if (fieldValue != null && field.getType().isAnnotationPresent(FunctionalInterface.class)) {
+          // A lambda that captures a variable is a new object on every run, so its toString() changes on every run.
+          // Its class does not change: OpenJDK creates one class for each place in the code where a lambda is written.
+          values[i++] = fieldValue.getClass().getName();
+        } else {
+          values[i++] = fieldValue;
+        }
       }
       // add inherited fields - don't add userKey it's kept it clear, see below
       values[i++] = noPersist;
