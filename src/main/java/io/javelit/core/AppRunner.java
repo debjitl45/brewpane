@@ -195,7 +195,7 @@ final class AppRunner {
             LOG.error("Unexpected error type: {}", e.getClass(), e);
           }
           sendErrorDetails(t);
-          sendDeveloperFeedback(t);
+          sendDeveloperFeedback(sessionId, t);
         } else {
           // the details may reveal file names, queries or secrets - keep them in the log
           final String reference = UUID.randomUUID().toString().substring(0, 8);
@@ -226,7 +226,7 @@ final class AppRunner {
     }
   }
 
-  private void sendDeveloperFeedback(Throwable t) {
+  private void sendDeveloperFeedback(final String sessionId, final Throwable t) {
     if (t instanceof ClassCastException cce) {
       if (isClassloaderMismatch(cce)) {
         final String className = extractSourceClassName(cce);
@@ -239,7 +239,7 @@ final class AppRunner {
                         Java file. During hot-reload, Javelit tries its best to not redefine a Class that is unchanged. \s
                         This issue cannot happen in production. \s
                         """.formatted(className, className)).use(devC);
-        Jt.button("Clear cache").icon(":delete:").onClick(o -> StateManager.developerReset()).use(devC);
+        Jt.button("Clear cache").icon(":delete:").onClick(o -> StateManager.developerReset(sessionId)).use(devC);
       }
     }
   }

@@ -86,7 +86,8 @@ final class InternalSessionState {
   void clearStates() {
     userState.clear();
     removeAllComponentsWithPrefix("");
-    formComponentsToReset.addAll(pendingInFormComponentsState.keySet());
+    // the page shows these values, but they are lost
+    pendingInFormComponentsState.values().forEach(pending -> formComponentsToReset.addAll(pending.keySet()));
     pendingInFormComponentsState.clear();
   }
 

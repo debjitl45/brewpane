@@ -1104,7 +1104,7 @@ public final class Server implements StateManager.RenderServer {
         case "clear_cache" -> {
           // only allow cache clearing from localhost
           if (StateManager.isDeveloperSession(sessionId)) {
-            StateManager.developerReset();
+            StateManager.developerReset(sessionId);
             LOG.info("Cache cleared by developer user request from localhost");
             rerun = StateManager.Rerun.WHOLE_APP;
           } else {

@@ -833,11 +833,16 @@ final class StateManager {
     session.removeComponentState(JtComponent.UNIQUE_NAVIGATION_COMPONENT_KEY);
   }
 
-  // this feature is named "clear cache" in the frontend but it clears cache and session states
+  // this feature is named "clear cache" in the frontend but it clears the cache and the state of this session
   // it is only available to developer sessions
-  static void developerReset() {
+  // The app must run again in this session after this call. This is why the state of the other sessions is not cleared:
+  // their app does not run again, so their page would show values that the server does not have anymore.
+  static void developerReset(final @Nonnull String sessionId) {
     CACHE.clear();
-    SESSIONS.values().forEach(InternalSessionState::clearStates);
+    final InternalSessionState session = SESSIONS.get(sessionId);
+    if (session != null) {
+      session.clearStates();
+    }
   }
 
   static @Nonnull UrlContext getUrlContext() {
