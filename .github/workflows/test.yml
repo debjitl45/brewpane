@@ -14,11 +14,14 @@ jobs:
     name: Build and run tests
     runs-on: ${{ matrix.os }}
     strategy:
+      # a failure on one system must not hide the results of the others
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # not ubuntu-latest: it is now Ubuntu 26.04, and Playwright 1.55 cannot install its browser there
+          - os: ubuntu-24.04
             jdk: 21
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             jdk: 25
           - os: windows-latest
             jdk: 21
