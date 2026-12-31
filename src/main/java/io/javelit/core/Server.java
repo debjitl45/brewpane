@@ -1081,15 +1081,16 @@ public final class Server implements StateManager.RenderServer {
   }
 
   private void handleMessage(final String sessionId, final FrontendMessage frontendMessage) {
-    boolean doRerun = false;
+    // null if there is nothing to run
+    StateManager.Rerun rerun = null;
     try {
       switch (frontendMessage.type()) {
         case "component_update" -> {
-          doRerun = StateManager.handleComponentUpdate(sessionId,
-                                                       frontendMessage.componentKey(),
-                                                       frontendMessage.value());
+          rerun = StateManager.handleComponentUpdate(sessionId,
+                                                     frontendMessage.componentKey(),
+                                                     frontendMessage.value());
         }
-        case "reload" -> doRerun = true;
+        case "reload" -> rerun = StateManager.Rerun.WHOLE_APP;
         case "path_update" -> {
           final UrlContext urlContext = new UrlContext(optional(
               frontendMessage.path()).orElse(""),
@@ -1098,14 +1099,14 @@ public final class Server implements StateManager.RenderServer {
                                                            Map.of()));
           StateManager.setUrlContext(sessionId, urlContext);
           // Trigger app execution with new URL context
-          doRerun = true;
+          rerun = StateManager.Rerun.WHOLE_APP;
         }
         case "clear_cache" -> {
           // only allow cache clearing from localhost
           if (StateManager.isDeveloperSession(sessionId)) {
             StateManager.developerReset();
             LOG.info("Cache cleared by developer user request from localhost");
-            doRerun = true;
+            rerun = StateManager.Rerun.WHOLE_APP;
           } else {
             LOG.warn("clear_cache request rejected from non-localhost session: {}", sessionId);
           }
@@ -1123,12 +1124,12 @@ public final class Server implements StateManager.RenderServer {
     }
 
 
-    if (doRerun) {
+    if (rerun != null) {
       if (lastCompilationErrorMessage != null) {
         sendCompilationError(sessionId, lastCompilationErrorMessage);
       } else {
         try {
-          appRunner.runApp(sessionId);
+          appRunner.runApp(sessionId, rerun.fragment());
           lastCompilationErrorMessage = null;
         } catch (CompilationException e) {
           lastCompilationErrorMessage = e.getMessage();
@@ -1143,24 +1144,32 @@ public final class Server implements StateManager.RenderServer {
                    final @Nullable String renderHtml,
                    final @Nullable String registrationHtml,
                    final @NotNull JtContainer container,
-                   final @Nullable Integer index,
-                   final boolean clearBefore) {
+                   final int index,
+                   final int remove) {
     // Send message to frontend
     final Map<String, Object> message = new HashMap<>();
     message.put("type", "delta");
-    message.put("html", renderHtml);
-    message.put("container", container.frontendDataContainerField());
-    if (index != null) {
-      message.put("index", index);
+    if (renderHtml != null) {
+      message.put("html", renderHtml);
     }
-    if (clearBefore) {
-      message.put("clearBefore", true);
+    message.put("container", container.frontendDataContainerField());
+    message.put("index", index);
+    if (remove > 0) {
+      message.put("remove", remove);
     }
     if (registrationHtml != null && !registrationHtml.isBlank()) {
       message.put("registrations", List.of(registrationHtml));
     }
     LOG.debug("Sending delta to session {}: {}", sessionId, message);
     sendMessage(sessionId, message);
+  }
+
+  @Override
+  public void sendOutdated(final @Nonnull String sessionId,
+                           final @Nonnull Map<JtContainer, Integer> containerToFirstIndex) {
+    final Map<String, Integer> positions = new HashMap<>();
+    containerToFirstIndex.forEach((container, index) -> positions.put(container.frontendDataContainerField(), index));
+    sendMessage(sessionId, Map.of("type", "outdated", "positions", positions));
   }
 
   @SuppressWarnings("ClassEscapesDefinedScope")

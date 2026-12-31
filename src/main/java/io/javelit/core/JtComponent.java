@@ -63,7 +63,8 @@ public abstract class JtComponent<T> {
   // value below from https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/line-numbers/prism-line-numbers.min.css
   private static final @Language("css") String PRISM_LINE_NUMBERS_CSS = "pre[class*=language-].line-numbers{position:relative;padding-left:3.8em;counter-reset:linenumber}pre[class*=language-].line-numbers>code{position:relative;white-space:inherit}.line-numbers .line-numbers-rows{position:absolute;pointer-events:none;top:0;font-size:100%;left:-3.8em;width:3em;letter-spacing:-1px;border-right:1px solid #999;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}.line-numbers-rows>span{display:block;counter-increment:linenumber}.line-numbers-rows>span:before{content:counter(linenumber);color:#999;display:block;padding-right:.8em;text-align:right}";
   // value below from https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism.min.css
-  private static final @Language("css") String PRISM_MAIN_CSS = "code[class*=language-],pre[class*=language-]{color:#000;background:0 0;text-shadow:0 1px #fff;font-family:Consolas,Monaco,'Andale Mono','Ubuntu Mono',monospace;font-size:1em;text-align:left;white-space:pre;word-spacing:normal;word-break:normal;word-wrap:normal;line-height:1.5;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-hyphens:none;-moz-hyphens:none;-ms-hyphens:none;hyphens:none}code[class*=language-] ::-moz-selection,code[class*=language-]::-moz-selection,pre[class*=language-] ::-moz-selection,pre[class*=language-]::-moz-selection{text-shadow:none;background:#b3d4fc}code[class*=language-] ::selection,code[class*=language-]::selection,pre[class*=language-] ::selection,pre[class*=language-]::selection{text-shadow:none;background:#b3d4fc}@media print{code[class*=language-],pre[class*=language-]{text-shadow:none}}pre[class*=language-]{padding:1em;margin:.5em 0;overflow:auto}:not(pre)>code[class*=language-],pre[class*=language-]{background:#f5f2f0}:not(pre)>code[class*=language-]{padding:.1em;border-radius:.3em;white-space:normal}.token.cdata,.token.comment,.token.doctype,.token.prolog{color:#708090}.token.punctuation{color:#999}.token.namespace{opacity:.7}.token.boolean,.token.constant,.token.deleted,.token.number,.token.property,.token.symbol,.token.tag{color:#905}.token.attr-name,.token.builtin,.token.char,.token.inserted,.token.selector,.token.string{color:#690}.language-css .token.string,.style .token.string,.token.entity,.token.operator,.token.url{color:#9a6e3a;background:hsla(0,0%,100%,.5)}.token.atrule,.token.attr-value,.token.keyword{color:#07a}.token.class-name,.token.function{color:#dd4a68}.token.important,.token.regex,.token.variable{color:#e90}.token.bold,.token.important{font-weight:700}.token.italic{font-style:italic}.token.entity{cursor:help}";
+  // the colors were replaced by variables, to support the dark theme - see design_system.html.mustache
+  private static final @Language("css") String PRISM_MAIN_CSS = "code[class*=language-],pre[class*=language-]{color:var(--jt-code-text);background:0 0;text-shadow:var(--jt-code-text-shadow);font-family:Consolas,Monaco,'Andale Mono','Ubuntu Mono',monospace;font-size:1em;text-align:left;white-space:pre;word-spacing:normal;word-break:normal;word-wrap:normal;line-height:1.5;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-hyphens:none;-moz-hyphens:none;-ms-hyphens:none;hyphens:none}code[class*=language-] ::-moz-selection,code[class*=language-]::-moz-selection,pre[class*=language-] ::-moz-selection,pre[class*=language-]::-moz-selection{text-shadow:none;background:var(--jt-code-selection)}code[class*=language-] ::selection,code[class*=language-]::selection,pre[class*=language-] ::selection,pre[class*=language-]::selection{text-shadow:none;background:var(--jt-code-selection)}@media print{code[class*=language-],pre[class*=language-]{text-shadow:none}}pre[class*=language-]{padding:1em;margin:.5em 0;overflow:auto}:not(pre)>code[class*=language-],pre[class*=language-]{background:var(--jt-code-bg)}:not(pre)>code[class*=language-]{padding:.1em;border-radius:.3em;white-space:normal}.token.cdata,.token.comment,.token.doctype,.token.prolog{color:var(--jt-code-comment)}.token.punctuation{color:var(--jt-code-punctuation)}.token.namespace{opacity:.7}.token.boolean,.token.constant,.token.deleted,.token.number,.token.property,.token.symbol,.token.tag{color:var(--jt-code-number)}.token.attr-name,.token.builtin,.token.char,.token.inserted,.token.selector,.token.string{color:var(--jt-code-string)}.language-css .token.string,.style .token.string,.token.entity,.token.operator,.token.url{color:var(--jt-code-operator);background:var(--jt-code-operator-bg)}.token.atrule,.token.attr-value,.token.keyword{color:var(--jt-code-keyword)}.token.class-name,.token.function{color:var(--jt-code-function)}.token.important,.token.regex,.token.variable{color:var(--jt-code-variable)}.token.bold,.token.important{font-weight:700}.token.italic{font-style:italic}.token.entity{cursor:help}";
   /**
    * the prism css, if injected in a css text with mustache, use triple brackets
    */
@@ -150,16 +151,8 @@ public abstract class JtComponent<T> {
     this.usageRecordName = builder.usageRecordName();
     this.noPersist = builder.noPersist;
     this.currentValue = currentValue;
-    if (returnValueIsAState() && currentValue != null && !(currentValue instanceof Number) && !(currentValue instanceof String)) {
-      // deep copy - not sure if it's really necessary
-      try {
-        // NOTE: some getTypeReference can only be resolved properly after the instantiation - so this call would throw an error
-        // see NumberInputComponent - we avoid the issue by excluding deep copies for values of type Number - it works because they are immutable
-        this.initialValue = Shared.OBJECT_MAPPER.readValue(Shared.OBJECT_MAPPER.writeValueAsString(
-            currentValue), getTypeReference());
-      } catch (JsonProcessingException e) {
-        throw new RuntimeException(e);
-      }
+    if (returnValueIsAState() && currentValue != null) {
+      this.initialValue = copyInitialValue(currentValue);
     }
     this.callback = callback;
     this.defaultContainer = defaultContainer;
@@ -237,6 +230,27 @@ public abstract class JtComponent<T> {
   }
 
   /**
+   * Returns the value that the component gets back when it is reset, for instance by a form with clearOnSubmit.
+   * By default, this is a deep copy, so that the app cannot modify it by mistake.
+   * If the value contains objects given by the app, such as the options of a select box, override this method and
+   * return the value as is. The deep copy goes through JSON, so it would not return the same Java objects.
+   * <p>
+   * CAUTION: this is called by the constructor of JtComponent. The fields of the subclass are not set yet.
+   */
+  protected T copyInitialValue(final @Nonnull T value) {
+    if (value instanceof Number || value instanceof String) {
+      // immutable, no need for a copy
+      // NOTE: some getTypeReference can only be resolved properly after the instantiation, see NumberInputComponent
+      return value;
+    }
+    try {
+      return Shared.OBJECT_MAPPER.readValue(Shared.OBJECT_MAPPER.writeValueAsString(value), getTypeReference());
+    } catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  /**
    * Update the component's value from frontend.
    */
   protected final void setCurrentValue(final Object valueUpdate) {
@@ -290,9 +304,10 @@ public abstract class JtComponent<T> {
 
   /**
    * Add the component to the app in the main container and return its value.
+   * Inside a fragment, the component is added to the fragment.
    */
   public final T use() {
-    return use(defaultContainer);
+    return use(StateManager.defaultContainer(defaultContainer));
   }
 
   /**
@@ -392,6 +407,10 @@ public abstract class JtComponent<T> {
 
   protected static String registerMedia(final @Nonnull MediaEntry mediaEntry) {
     return StateManager.registerMedia(mediaEntry);
+  }
+
+  protected static void runFragment(final @Nonnull JtContainer fragment, final @Nonnull JtRunnable content) {
+    StateManager.runFragment(fragment, content);
   }
 
   protected boolean isLastFrontendUpdate() {

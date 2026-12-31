@@ -47,6 +47,21 @@
         --jt-bg-info: rgba(28, 131, 225, 0.1);
         --jt-bg-warning: rgba(255, 227, 18, 0.1);
 
+        {{! source code }}
+        --jt-code-bg: #f5f2f0;
+        --jt-code-text: #000000;
+        --jt-code-text-shadow: 0 1px #ffffff;
+        --jt-code-selection: #b3d4fc;
+        --jt-code-comment: #708090;
+        --jt-code-punctuation: #999999;
+        --jt-code-number: #990055;
+        --jt-code-string: #669900;
+        --jt-code-operator: #9a6e3a;
+        --jt-code-operator-bg: hsla(0, 0%, 100%, 0.5);
+        --jt-code-keyword: #0077aa;
+        --jt-code-function: #dd4a68;
+        --jt-code-variable: #ee9900;
+
         --jt-border-color: #dee2e6;
         {{! used for row separator for instance }}
         --jt-light-border-color: #f1f3f4;
@@ -93,5 +108,65 @@
         --jt-transition-fast: 150ms ease-in-out;
         --jt-transition-normal: 250ms ease-in-out;
         --jt-transition-slow: 350ms ease-in-out;
+    }
+
+    /*
+     * Dark theme. Only the values that are different from the light theme are here.
+     * The user chooses the theme in the settings, see settings-content.html.mustache.
+     * :where() keeps this selector as strong as :root, and not stronger. This way, an app that sets its own colors with
+     * :root in a custom headers file keeps them, because custom headers are loaded after this file.
+     */
+    :where(html)[data-theme="dark"] {
+        --jt-primary-color: #4d9eff;
+        --jt-primary-hover: #66a8ff;
+        --jt-primary-active: #3385d6;
+
+        --jt-theme-color: #ff6b6b;
+        --jt-theme-hover: #ff8787;
+        --jt-theme-active: #ff5252;
+        --jt-secondary-color: #888888;
+        --jt-secondary-hover: #999999;
+        --jt-tertiary-color: #3a3a3a;
+        --jt-tertiary-hover: #454545;
+        --jt-success-color: #4caf50;
+        --jt-danger-color: #ff6b6b;
+        --jt-warning-color: #ffc107;
+        --jt-info-color: #4d9eff;
+        --jt-error-color: #ff6b6b;
+
+        --jt-text-primary: #e8e8e8;
+        --jt-text-secondary: #a0a0a0;
+        --jt-text-muted: #8c8c8c;
+
+        --jt-bg-primary: #1e1e1e;
+        --jt-bg-secondary: #2d2d2d;
+        --jt-bg-tertiary: #3a3a3a;
+        --jt-bg-input: #2a2a2a;
+        --jt-bg-error: rgba(255, 107, 107, 0.15);
+        --jt-bg-success: rgba(76, 175, 80, 0.15);
+        --jt-bg-info: rgba(77, 158, 255, 0.15);
+        --jt-bg-warning: rgba(255, 193, 7, 0.15);
+
+        --jt-code-bg: #2a2a2a;
+        --jt-code-text: #e8e8e8;
+        --jt-code-text-shadow: none;
+        --jt-code-selection: #264f78;
+        --jt-code-comment: #9aa5b1;
+        --jt-code-punctuation: #b0b0b0;
+        --jt-code-number: #ff9e80;
+        --jt-code-string: #a5d6a7;
+        --jt-code-operator: #e0b877;
+        --jt-code-operator-bg: transparent;
+        --jt-code-keyword: #82b1ff;
+        --jt-code-function: #f48fb1;
+        --jt-code-variable: #ffcc66;
+
+        --jt-border-color: #404040;
+        --jt-light-border-color: #2d2d2d;
+
+        --jt-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        --jt-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+        --jt-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+        --jt-shadow-popover: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.6);
     }
 </style>

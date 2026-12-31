@@ -23,7 +23,49 @@
     <link rel="alternate" type="application/json+oembed" href="/_/oembed?url={{ENCODED_CURRENT_URL}}&format=json"
     title="Javelit App">
     {{> design_system.html.mustache }}
+    <script>
+        // Theme chosen in the settings: light (default), dark, or system to follow the browser and the operating system.
+        // This runs before the body is drawn, so that a dark page does not start with a white flash.
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function applyTheme(theme) {
+            const isDark = theme === 'dark' || (theme === 'system' && systemPrefersDark.matches);
+            const pageTheme = isDark ? 'dark' : 'light';
+            if (document.documentElement.dataset.theme !== pageTheme) {
+                document.documentElement.dataset.theme = pageTheme;
+                // most components follow the CSS variables - this event is for the others, such as the charts
+                window.dispatchEvent(new CustomEvent('javelit-theme-change', {detail: {theme: pageTheme}}));
+            }
+        }
+
+        function applySavedTheme() {
+            try {
+                applyTheme(JSON.parse(localStorage.getItem('javelit-settings'))?.appearance?.theme);
+            } catch (e) {
+                console.warn('Failed to load the theme from localStorage:', e);
+                applyTheme('light');
+            }
+        }
+
+        applySavedTheme();
+        systemPrefersDark.addEventListener('change', applySavedTheme);
+    </script>
     <style>
+        :root {
+            {{! for what is drawn by the browser: scrollbars, native date pickers, etc... }}
+            color-scheme: light;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+        }
+
+        {{! elements that the current run did not reach yet - the delay avoids a flicker for runs that are fast }}
+        [data-outdated] {
+            opacity: 0.33;
+            transition: opacity 1s ease-in 0.5s;
+        }
+
         html, body {
             height: 100%;
         }
@@ -764,9 +806,15 @@
             }
         } else if (message.type === 'delta') {
             handleDeltaMessage(message);
+        } else if (message.type === 'outdated') {
+            queueMutation({type: 'outdated', positions: message.positions});
         } else if (message.type === 'modal_error') {
             handleModalErrorMessage(message)
         } else if (message.type === 'status') {
+            if (message.status === 'BEGIN' || message.status === 'END') {
+                // queued to be applied after the elements of the run
+                queueMutation({type: 'all-up-to-date'});
+            }
             if (statusWidget) {
                 // TODO: This await is a workaround for a race condition. The custom element
                 // (jt-status-widget) is defined asynchronously via type="module" script, but
@@ -821,7 +869,14 @@
         }
         const template = document.createElement('template');
         template.innerHTML = htmlString.trim();
-        return template.content.firstChild;
+        const element = template.content.firstElementChild;
+        if (element) {
+            return element;
+        }
+        // The backend counts one element per component. Put something, so that positions stay the same on both sides.
+        const placeholder = document.createElement('span');
+        placeholder.hidden = true;
+        return placeholder;
     }
 
     function handleComponentRegistrations(registrations) {
@@ -865,12 +920,9 @@
     }
 
     function handleDeltaMessage(message) {
-        const {
-            index = null,                 // null means append
-            html,
-            container,                       // should always be set
-            clearBefore = false           // Default to no clearing
-        } = message;
+        // At the position index of the container: remove some elements, then insert the element, if there is one.
+        // See StateManager.RenderServer#send
+        const {index, remove = 0, html, container} = message;
 
         // Clear initial "Connecting..." message on first delta
         if (isFirstDelta) {
@@ -887,16 +939,11 @@
         handleComponentRegistrations(message.registrations);
 
         // Create element immediately (outside batch)
-        const newElement = createElementFromHTML(html);
+        queueMutation({type: 'delta', container, index, remove, element: createElementFromHTML(html)});
+    }
 
-        // Queue DOM mutations
-        pendingMutations.push({
-            type: 'delta',
-            index,
-            element: newElement,
-            container: container,
-            clearBefore
-        });
+    function queueMutation(mutation) {
+        pendingMutations.push(mutation);
 
         // Track first mutation time
         if (!firstMutationTime) {
@@ -931,48 +978,55 @@
         if (pendingMutations.length === 0) return;
 
         requestAnimationFrame(() => {
-            // Group mutations by container
-            const mutationsByContainer = new Map();
-
-            pendingMutations.forEach(mutation => {
-                // Get target container for this container
-                if (!mutationsByContainer.has(mutation.container)) {
-                    mutationsByContainer.set(mutation.container, []);
-                }
-                mutationsByContainer.get(mutation.container).push(mutation);
-            });
-
-            // Process mutations for each container separately
-            mutationsByContainer.forEach((mutations, container) => {
-                const containerEl = document.querySelector(`[data-container="${container}"]`);
-                if (!containerEl) {
-                    // If all mutations are page resets (clearBefore=true and index=0), skip silently
-                    // this can happen when a container is fully removed (eg because of a page change in a multipage app)
-                    const allArePageResets = mutations.every(m => m.clearBefore === true && m.index === 0);
-                    if (allArePageResets) {
-                        return; // Skip this container
-                    }
-                    throw new Error(`Nested container not found for path: ${container}. Implementation error. Please reach out to support.`);
-                }
-
-                mutations.forEach(mutation => {
-                    if (mutation.clearBefore && mutation.index !== null) {
-                        while (containerEl.children.length > mutation.index) {
-                            containerEl.removeChild(containerEl.lastChild);
-                        }
-                    }
-                    // in the clearing case, it can happen that the element is null to trigger a full cleanup - so checking here but not below
-                    if (mutation.element) {
-                        if (mutation.index !== null && mutation.index < containerEl.children.length) {
-                            containerEl.children[mutation.index].replaceWith(mutation.element);
-                        } else {
-                            containerEl.appendChild(mutation.element);
-                        }
-                    }
-                });
-            });
-
+            const mutations = pendingMutations;
             pendingMutations = [];
+            // The order matters, also between containers: a container must be in the page before its elements.
+            mutations.forEach(mutation => {
+                if (mutation.type === 'delta') {
+                    applyDelta(mutation);
+                } else if (mutation.type === 'outdated') {
+                    markOutdated(mutation.positions);
+                } else {
+                    document.querySelectorAll('[data-outdated]').forEach(el => el.removeAttribute('data-outdated'));
+                }
+            });
+        });
+    }
+
+    function findContainer(container) {
+        return document.querySelector(`[data-container="${container}"]`);
+    }
+
+    function applyDelta({container, index, remove, element}) {
+        const containerEl = findContainer(container);
+        if (!containerEl) {
+            if (element) {
+                logger.error(`Nested container not found for path: ${container}. Implementation error. Please reach out to support.`);
+            }
+            return;
+        }
+        const children = containerEl.children;
+        for (let i = 0; i < remove && index < children.length; i++) {
+            containerEl.removeChild(children[index]);
+        }
+        if (element) {
+            containerEl.insertBefore(element, children[index] ?? null);
+        }
+        // the current run reached this element
+        children[index]?.removeAttribute('data-outdated');
+    }
+
+    // Elements that come from the previous run fade if the current run takes time to reach them.
+    function markOutdated(positions) {
+        Object.entries(positions).forEach(([container, firstIndex]) => {
+            const children = findContainer(container)?.children ?? [];
+            for (let i = firstIndex; i < children.length; i++) {
+                const isContainer = children[i].matches('[data-container]') || children[i].querySelector('[data-container]');
+                // the elements inside a container are marked one by one, because they are reached one by one
+                if (!isContainer) {
+                    children[i].setAttribute('data-outdated', '');
+                }
+            }
         });
     }
 
@@ -1021,6 +1075,7 @@
                 mainLayout.style.maxWidth = '768px';
             }
         }
+        applyTheme(config.appearance?.theme);
     }
 
     function loadAndApplySettings() {

@@ -146,6 +146,8 @@ class KnownIssuesTest {
       throw new AssertionError("a library was not initialised");
     };
     try (final TestApp server = new TestApp(app); final Tab tab = server.open("127.0.0.1")) {
+      // the details of an error are sent after the end of the run
+      waitUntil(() -> tab.html().contains("a library was not initialised"), 10);
       assertThat(tab.html()).contains("a library was not initialised");
     }
   }
@@ -163,6 +165,8 @@ class KnownIssuesTest {
     final Server fromFile = Server.builder(file, PortAllocator.getNextAvailablePort()).host("127.0.0.1")
                                   .buildSystem(BuildSystem.RUNTIME).build();
     try (final TestApp server = new TestApp(fromFile); final Tab tab = server.open("127.0.0.1")) {
+      // the details of an error are sent after the end of the run
+      waitUntil(() -> tab.html().contains("a library was not initialised"), 10);
       assertThat(tab.html()).contains("a library was not initialised");
     } finally {
       JavelitTestHelper.cleanupTempDir(file.getParent());

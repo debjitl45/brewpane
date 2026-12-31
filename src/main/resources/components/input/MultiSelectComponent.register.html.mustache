@@ -1,0 +1,452 @@
+{{!
+    Copyright © 2025 Cyril de Catheu (cdecatheu@hey.com)
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+}}
+<script type="module">
+    import {LitElement, html, css, nothing, unsafeHTML} from '{{ LIT_DEPENDENCY }}';
+
+    class JtMultiSelect extends LitElement {
+        static styles = css`
+            {{{ MARKDOWN_CSS }}}
+
+            :host {
+                display: block;
+                margin: var(--jt-spacing-md) 0;
+                width: var(--multiselect-width, 100%);
+                max-width: 100%;
+            }
+
+            .multiselect-container {
+                display: flex;
+                flex-direction: column;
+                gap: var(--jt-spacing-sm);
+            }
+
+            .label-row {
+                display: flex;
+                align-items: flex-start;
+                gap: var(--jt-spacing-xs);
+            }
+
+            .label {
+                font-family: var(--jt-font-family);
+                color: var(--jt-text-primary);
+                line-height: var(--jt-line-height-normal);
+            }
+
+            .multiselect-dropdown {
+                position: relative;
+            }
+
+            .multiselect-control {
+                display: flex;
+                align-items: center;
+                gap: var(--jt-spacing-sm);
+                box-sizing: border-box;
+                min-height: 2.5rem;
+                padding: var(--jt-spacing-xs) var(--jt-spacing-md) var(--jt-spacing-xs) var(--jt-spacing-xs);
+                background: var(--jt-bg-input);
+                border-radius: var(--jt-border-radius-lg);
+                cursor: text;
+                transition: box-shadow var(--jt-transition-fast);
+            }
+
+            .multiselect-control:focus-within,
+            .multiselect-control.open {
+                box-shadow: 0 0 0 1px var(--jt-theme-color);
+            }
+
+            .multiselect-control.disabled {
+                background: var(--jt-bg-secondary);
+                cursor: not-allowed;
+                opacity: 0.6;
+            }
+
+            .multiselect-values {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--jt-spacing-xs);
+            }
+
+            .multiselect-tag {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--jt-spacing-xs);
+                max-width: 100%;
+                box-sizing: border-box;
+                padding: 0.15rem var(--jt-spacing-xs) 0.15rem var(--jt-spacing-sm);
+                background: var(--jt-theme-color);
+                color: var(--jt-text-white);
+                border-radius: var(--jt-border-radius);
+                font-family: var(--jt-font-family);
+                font-size: var(--jt-font-size-sm);
+                line-height: 1.4;
+            }
+
+            .multiselect-tag-text {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border: none;
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+                font-family: var(--jt-font-family);
+                font-size: var(--jt-font-size-base);
+                line-height: 1;
+                padding: 0 var(--jt-spacing-xs);
+                border-radius: var(--jt-border-radius-sm);
+            }
+
+            button:hover {
+                background: color-mix(in srgb, currentColor 20%, transparent);
+            }
+
+            button:focus-visible {
+                outline: 2px solid currentColor;
+            }
+
+            button:disabled {
+                pointer-events: none;
+            }
+
+            .multiselect-clear {
+                color: var(--jt-text-secondary);
+            }
+
+            .multiselect-input {
+                flex: 1;
+                min-width: 4rem;
+                padding: var(--jt-spacing-xs) var(--jt-spacing-sm);
+                border: none;
+                outline: none;
+                background: transparent;
+                font-family: var(--jt-font-family);
+                font-size: var(--jt-font-size-base);
+                color: var(--jt-text-primary);
+                text-overflow: ellipsis;
+            }
+
+            .multiselect-input:disabled {
+                cursor: not-allowed;
+            }
+
+            .multiselect-input::placeholder {
+                color: var(--jt-text-secondary);
+                opacity: 1;
+            }
+
+            .multiselect-arrow {
+                color: var(--jt-text-secondary);
+                font-size: var(--jt-font-size-sm);
+                line-height: 1;
+                transition: transform var(--jt-transition-fast);
+            }
+
+            .multiselect-control.open .multiselect-arrow {
+                transform: rotate(180deg);
+            }
+
+            .multiselect-options {
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                margin-top: 1px;
+                max-height: 200px;
+                overflow-y: auto;
+                z-index: 1000;
+                background: var(--jt-bg-primary);
+                border-radius: var(--jt-border-radius-lg);
+                box-shadow: var(--jt-shadow-popover);
+            }
+
+            .multiselect-option,
+            .multiselect-message {
+                padding: var(--jt-spacing-sm) var(--jt-spacing-md);
+                font-family: var(--jt-font-family);
+                color: var(--jt-text-primary);
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
+
+            .multiselect-option {
+                cursor: pointer;
+            }
+
+            .multiselect-option.active,
+            .multiselect-option:hover {
+                background: var(--jt-bg-input);
+            }
+
+            .multiselect-message {
+                color: var(--jt-text-secondary);
+            }
+        `;
+
+        static properties = {
+            label: {type: String},
+            optionsJson: {type: String, attribute: 'options-json'},
+            selectedJson: {type: String, attribute: 'selected-json'},
+            maxSelections: {type: Number, attribute: 'max-selections'},
+            placeholder: {type: String},
+            help: {type: String},
+            disabled: {type: Boolean},
+            acceptNewOptions: {type: Boolean, attribute: 'accept-new-options'},
+            labelVisibility: {type: String, attribute: 'label-visibility'},
+            width: {type: String},
+            componentKey: {type: String, attribute: 'component-key'},
+            // position of an option, or text of an option that was added by the user
+            selected: {type: Array, state: true},
+            isOpen: {type: Boolean, state: true},
+            searchValue: {type: String, state: true},
+            activeIndex: {type: Number, state: true}
+        };
+
+        constructor() {
+            super();
+            this.label = '';
+            this.disabled = false;
+            this.acceptNewOptions = false;
+            this.labelVisibility = 'visible';
+            this.maxSelections = null;
+            this.options = [];
+            this.selected = [];
+            this.isOpen = false;
+            this.searchValue = '';
+            this.activeIndex = 0;
+            this.handleDocumentClick = (e) => {
+                if (!e.composedPath().includes(this)) {
+                    this.close();
+                }
+            };
+        }
+
+        connectedCallback() {
+            super.connectedCallback();
+            document.addEventListener('click', this.handleDocumentClick);
+        }
+
+        disconnectedCallback() {
+            document.removeEventListener('click', this.handleDocumentClick);
+            super.disconnectedCallback();
+        }
+
+        willUpdate(changedProperties) {
+            if (changedProperties.has('optionsJson')) {
+                this.options = this.optionsJson ? JSON.parse(this.optionsJson) : [];
+            }
+            if (changedProperties.has('selectedJson')) {
+                this.selected = this.selectedJson ? JSON.parse(this.selectedJson) : [];
+            }
+            if (changedProperties.has('width')) {
+                if (/^\d+$/.test(this.width)) {
+                    this.style.setProperty('--multiselect-width', `${this.width}px`);
+                } else {
+                    this.style.removeProperty('--multiselect-width');
+                }
+            }
+        }
+
+        updated(changedProperties) {
+            if (changedProperties.has('activeIndex')) {
+                this.renderRoot.querySelector('.multiselect-option.active')?.scrollIntoView({block: 'nearest'});
+            }
+        }
+
+        textOf(item) {
+            return typeof item === 'number' ? this.options[item] : item;
+        }
+
+        isDisabled() {
+            return this.disabled || (!this.options.length && !this.acceptNewOptions);
+        }
+
+        isFull() {
+            return this.maxSelections !== null && this.selected.length >= this.maxSelections;
+        }
+
+        // what can be picked now: the options that are not selected and match the search, then the new option if there is one
+        choices() {
+            const search = this.searchValue.trim().toLowerCase();
+            const choices = this.options
+                    .map((text, item) => ({text, item}))
+                    .filter(({text, item}) => !this.selected.includes(item) && text.toLowerCase().includes(search));
+            const isKnown = (text) => text.toLowerCase() === search;
+            if (this.acceptNewOptions && search && !this.options.some(isKnown)
+                    && !this.selected.some(item => isKnown(this.textOf(item)))) {
+                const text = this.searchValue.trim();
+                choices.push({text: `Add: ${text}`, item: text});
+            }
+            return choices;
+        }
+
+        placeholderText() {
+            if (this.selected.length) return '';
+            if (this.placeholder) return this.placeholder;
+            if (!this.options.length) return this.acceptNewOptions ? 'Add options' : 'No options to select';
+            return this.acceptNewOptions ? 'Choose or add options' : 'Choose options';
+        }
+
+        open() {
+            if (this.isDisabled()) return;
+            this.isOpen = true;
+            this.renderRoot.querySelector('.multiselect-input').focus();
+        }
+
+        close() {
+            this.isOpen = false;
+            this.searchValue = '';
+            this.activeIndex = 0;
+        }
+
+        select(items) {
+            this.selected = items;
+            window.javelit.sendComponentUpdate(this.componentKey, items);
+        }
+
+        add(item) {
+            if (this.isDisabled() || this.isFull()) return;
+            this.searchValue = '';
+            this.activeIndex = 0;
+            this.select([...this.selected, item]);
+        }
+
+        removeItem(item, e) {
+            // the click must not open the list of options
+            e?.stopPropagation();
+            if (this.isDisabled()) return;
+            this.select(this.selected.filter(other => other !== item));
+        }
+
+        clear(e) {
+            e.stopPropagation();
+            this.select([]);
+        }
+
+        handleInput(e) {
+            this.searchValue = e.target.value;
+            this.activeIndex = 0;
+            this.isOpen = true;
+        }
+
+        handleKeydown(e) {
+            const choices = this.choices();
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (this.isOpen && choices.length) {
+                    const step = e.key === 'ArrowDown' ? 1 : -1;
+                    this.activeIndex = (this.activeIndex + step + choices.length) % choices.length;
+                }
+                this.isOpen = true;
+            } else if (e.key === 'Enter' && this.isOpen) {
+                // Enter picks an option: it must not submit the form that contains this widget
+                e.preventDefault();
+                e.stopPropagation();
+                const choice = choices[this.activeIndex];
+                if (choice) this.add(choice.item);
+            } else if (e.key === 'Escape' && this.isOpen) {
+                e.stopPropagation();
+                this.close();
+            } else if (e.key === 'Tab') {
+                this.close();
+            } else if (e.key === 'Backspace' && !this.searchValue && this.selected.length) {
+                this.removeItem(this.selected.at(-1));
+            }
+        }
+
+        renderChoices() {
+            if (this.isFull()) {
+                return html`
+                    <div class="multiselect-message">
+                        You can only select up to ${this.maxSelections} ${this.maxSelections === 1 ? 'option' : 'options'}.
+                        Remove an option first.
+                    </div>`;
+            }
+            const choices = this.choices();
+            if (!choices.length) {
+                return html`<div class="multiselect-message">No results</div>`;
+            }
+            return choices.map(({text, item}, i) => html`
+                <div class="multiselect-option ${i === this.activeIndex ? 'active' : ''}"
+                     role="option" id="option-${i}" aria-selected="false"
+                     @click="${() => this.add(item)}">${text}</div>
+            `);
+        }
+
+        render() {
+            const disabled = this.isDisabled();
+            const labelText = new DOMParser().parseFromString(this.label, 'text/html').body.textContent.trim();
+            return html`
+                <div class="multiselect-container">
+                    ${this.labelVisibility !== 'collapsed' ? html`
+                        <div class="label-row">
+                            <div class="label">
+                                ${this.labelVisibility === 'hidden' ? html`&nbsp;` : html`<div class="markdown-content">${unsafeHTML(this.label)}</div>`}
+                            </div>
+                            ${this.help && this.labelVisibility === 'visible' ? html`
+                                <jt-tooltip text="${this.help}"></jt-tooltip>
+                            ` : ''}
+                        </div>
+                    ` : ''}
+
+                    <div class="multiselect-dropdown">
+                        <div class="multiselect-control ${this.isOpen ? 'open' : ''} ${disabled ? 'disabled' : ''}"
+                             @click="${this.open}">
+                            <div class="multiselect-values">
+                                ${this.selected.map(item => html`
+                                    <span class="multiselect-tag">
+                                        <span class="multiselect-tag-text" title="${this.textOf(item)}">${this.textOf(item)}</span>
+                                        <button type="button" aria-label="Remove ${this.textOf(item)}" ?disabled="${disabled}"
+                                                @click="${(e) => this.removeItem(item, e)}">&times;</button>
+                                    </span>
+                                `)}
+                                <input class="multiselect-input" type="text" autocomplete="off"
+                                       role="combobox" aria-label="${labelText}" aria-autocomplete="list"
+                                       aria-expanded="${this.isOpen}" aria-controls="options"
+                                       aria-activedescendant="${this.isOpen ? `option-${this.activeIndex}` : nothing}"
+                                       placeholder="${this.placeholderText()}"
+                                       .value="${this.searchValue}"
+                                       ?disabled="${disabled}"
+                                       @input="${this.handleInput}"
+                                       @keydown="${this.handleKeydown}">
+                            </div>
+                            ${this.selected.length && !disabled ? html`
+                                <button type="button" class="multiselect-clear" aria-label="Clear all"
+                                        @click="${this.clear}">&times;</button>
+                            ` : ''}
+                            <div class="multiselect-arrow" aria-hidden="true">▼</div>
+                        </div>
+                        ${this.isOpen ? html`
+                            <div class="multiselect-options" id="options" role="listbox" aria-multiselectable="true">
+                                ${this.renderChoices()}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    customElements.define('jt-multiselect', JtMultiSelect);
+</script>

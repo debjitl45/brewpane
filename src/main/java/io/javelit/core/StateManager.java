@@ -20,9 +20,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hasher;
@@ -55,13 +59,25 @@ final class StateManager {
     // {container_path: {component_internal_key: component_object}}
     // LinkedHashMap because the insertion order will correspond to the top to bottom order of the app script
     private final Map<JtContainer, LinkedHashMap<String, JtComponent<?>>> containerToComponents = new LinkedHashMap<>();
-    // current position in the list of components per container
-    private final Map<JtContainer, Integer> containerToCurrentIndex = new LinkedHashMap<>();
-    // whether a difference in components is found between the current app and the one being generated per container
-    private final Map<JtContainer, Boolean> containerToFoundDifference = new LinkedHashMap<>();
-    // does not record main and sidebar containers - only children of these 2 root containers
-    private final Set<JtContainer> clearedContainers = new HashSet<>();
-    private final Set<JtContainer> clearedLayoutContainers = new HashSet<>();
+    // what the page shows in each container, compared to the previous run
+    private final Map<JtContainer, ContainerDiff> containerToDiff = new LinkedHashMap<>();
+    // containers and layouts that were sent to the frontend in this run. They are empty in the page, even if they had
+    // elements in the previous run.
+    private final Set<JtContainer> sentContainers = new HashSet<>();
+    // whether something changed in the page since the beginning of this run
+    private boolean pageChanged;
+
+    // null if the whole app runs, else the fragment that runs alone
+    private final @Nullable JtContainer onlyFragment;
+    // If only a fragment runs: the rest of the app, as it was in the previous run. Else, it is empty.
+    // This is separated from the components of this run, because the rest of the app must not be modified by this run.
+    private final Map<JtContainer, LinkedHashMap<String, JtComponent<?>>> restOfApp = new LinkedHashMap<>();
+    // the fragment that is running at the moment. null if the code that is running is not in a fragment
+    private @Nullable JtContainer currentFragment;
+    private final Map<JtContainer, Fragment> fragments = new HashMap<>();
+    // {fragment: media that were registered by the fragment}. The key is MAIN for the media that are not in a fragment.
+    private final Map<JtContainer, Set<String>> fragmentToMedia = new HashMap<>();
+
     private final HashMap<String, Integer> unusedComponents = new HashMap<>();
     // this is not the "current page" according to the URL - this is the currentPage for key context purpose
     // for instance
@@ -71,10 +87,101 @@ final class StateManager {
     // this is used to implement: 1: key isolation by page  2: state persistence across pages when page is changed
     private JtPage executionPage;
 
-    private AppExecution(final @Nonnull String sessionId, final @Nonnull RenderServer renderServer) {
+    private AppExecution(final @Nonnull String sessionId,
+                         final @Nonnull RenderServer renderServer,
+                         final @Nullable JtContainer onlyFragment) {
       this.sessionId = sessionId;
       this.renderServer = renderServer;
+      this.onlyFragment = onlyFragment;
+      this.currentFragment = onlyFragment;
     }
+
+    // whether this run is responsible for the content of the container
+    private boolean covers(final @Nonnull JtContainer container) {
+      return onlyFragment == null || container.equals(onlyFragment) || container.isInside(onlyFragment);
+    }
+
+    private Stream<LinkedHashMap<String, JtComponent<?>>> componentsOfWholeApp() {
+      return Stream.concat(restOfApp.values().stream(), containerToComponents.values().stream());
+    }
+
+    /**
+     * Keeps what the previous run did outside the fragment.
+     */
+    private void takeRestOfApp(final @Nonnull AppExecution previous) {
+      previous.containerToComponents.forEach((container, components) -> {
+        if (!covers(container)) {
+          restOfApp.put(container, components);
+        }
+      });
+      previous.fragments.forEach((container, fragment) -> {
+        // the fragment that runs is still there: only the fragments that are inside will be created again
+        if (!covers(container) || container.equals(onlyFragment)) {
+          fragments.put(container, fragment);
+        }
+      });
+      previous.fragmentToMedia.forEach((container, media) -> {
+        if (!covers(container)) {
+          fragmentToMedia.put(container, media);
+        }
+      });
+      executionPage = previous.fragments.get(onlyFragment).page();
+    }
+
+    /**
+     * To call at the end of the run. After this, this object describes the whole app, like after a run of the whole app.
+     */
+    private void addRestOfApp(final @Nonnull AppExecution previous) {
+      containerToComponents.putAll(restOfApp);
+      restOfApp.clear();
+      previous.containerToDiff.forEach((container, diff) -> {
+        if (!covers(container)) {
+          containerToDiff.put(container, diff);
+        }
+      });
+    }
+
+    private ContainerDiff diffOf(final @Nonnull JtContainer container) {
+      ContainerDiff diff = containerToDiff.get(container);
+      if (diff == null) {
+        final AppExecution lastExecution = LAST_EXECUTIONS.get(sessionId);
+        final boolean emptyInPage = lastExecution == null || isNewInPage(container);
+        diff = new ContainerDiff(emptyInPage ? List.of() : lastExecution.componentsIn(container));
+        containerToDiff.put(container, diff);
+      }
+      return diff;
+    }
+
+    private List<JtComponent<?>> componentsIn(final @Nonnull JtContainer container) {
+      final ContainerDiff diff = containerToDiff.get(container);
+      return diff == null ? List.of() : diff.current();
+    }
+
+    private boolean isNewInPage(final @Nonnull JtContainer container) {
+      return sentContainers.contains(container) || sentContainers.stream().anyMatch(container::isInside);
+    }
+
+    // the element that contains these containers was replaced in the page
+    private void forgetContainersInside(final @Nonnull JtContainer container) {
+      containerToComponents.keySet().removeIf(c -> c.isInside(container));
+      containerToDiff.keySet().removeIf(c -> c.isInside(container));
+      fragments.keySet().removeIf(c -> c.isInside(container));
+    }
+  }
+
+  /**
+   * @param page the page that contains the fragment, if any. It is part of the keys of the components.
+   */
+  private record Fragment(@Nonnull JtRunnable content, @Nullable JtPage page) {
+  }
+
+  /**
+   * What to run after an update that comes from the frontend.
+   *
+   * @param fragment the fragment to run, or {@code null} to run the whole app
+   */
+  record Rerun(@Nullable JtContainer fragment) {
+    static final Rerun WHOLE_APP = new Rerun(null);
   }
 
   private static final ThreadLocal<AppExecution> CURRENT_EXECUTION_IN_THREAD = new ThreadLocal<>();
@@ -92,13 +199,23 @@ final class StateManager {
   }
 
   interface RenderServer {
-    // component can be null to trigger a full cleanup
+    /**
+     * In the container, at the position {@code index}: remove {@code remove} elements, then insert {@code renderHtml}.
+     * If {@code renderHtml} is {@code null}, nothing is inserted. The element that is now at the position {@code index},
+     * if there is one, is up to date.
+     */
     void send(final @Nonnull String sessionId,
               final @Nullable String renderHtml,
               final @Nullable String registrationHtml,
               @Nonnull JtContainer container,
-              final @Nullable Integer index,
-              final boolean clearBefore);
+              final int index,
+              final int remove);
+
+    /**
+     * The page is about to change. The elements at these positions and after come from the previous run, and may be out of
+     * date until the current run reaches them.
+     */
+    void sendOutdated(final @Nonnull String sessionId, final @Nonnull Map<JtContainer, Integer> containerToFirstIndex);
 
     void sendStatus(final @Nonnull String sessionId, final @Nonnull ExecutionStatus executionStatus,
                     final @Nullable Map<String, Integer> unusedComponents);
@@ -151,15 +268,15 @@ final class StateManager {
     JtComponent c = findIn(lastExecution, internalKey);
     Object safeValue = c.validate(value);
 
-    session.updateComponentsState(internalKey, safeValue);
+    session.updateComponentsStateFromApp(internalKey, safeValue);
   }
 
   /**
-   * Handles frontend component updates and returns true if app should be re-run
+   * Handles frontend component updates and returns what should be re-run. Returns {@code null} if there is nothing to run.
    */
-  static boolean handleComponentUpdate(final String sessionId,
-                                       final String componentKey,
-                                       final Object updatedValue) {
+  static @Nullable Rerun handleComponentUpdate(final String sessionId,
+                                               final String componentKey,
+                                               final Object updatedValue) {
     // find the component and its container
     final InternalSessionState session = SESSIONS.get(sessionId);
     checkState(session != null, "No session with id %s. Implementation error ?", sessionId);
@@ -183,8 +300,10 @@ final class StateManager {
     final String parentFormComponentKey = componentContainer.getParentFormComponentKey();
 
 
+    final JtContainer fragment = componentContainer.getFragment();
+    final Rerun rerun = fragment == null ? Rerun.WHOLE_APP : new Rerun(fragment);
+
     // handle special case of form button component
-    boolean rerun = true;
     if (component instanceof FormSubmitButtonComponent && Boolean.TRUE.equals(updatedValue)) {
       checkState(parentFormComponentKey != null, "FormSubmitButton must be inside a form container");
       final Map<String, Object> pendingInFormComponentStates = session
@@ -204,7 +323,7 @@ final class StateManager {
       }
       session.updateComponentsState(componentKey, updatedValue);
       registerCallback(sessionId, componentKey);
-      return true;
+      return rerun;
     }
     // handle special case of component inside a form
     if (parentFormComponentKey != null) {
@@ -213,10 +332,19 @@ final class StateManager {
                .computeIfAbsent(parentFormComponentKey, e -> new LinkedHashMap<>())
                .put(componentKey, component.convert(updatedValue));
       }
-      return false;
+      return null;
     }
     // handle normal case
-    session.updateComponentsState(componentKey, component.convert(updatedValue));
+    final Object convertedValue = component.convert(updatedValue);
+    if (Objects.equals(convertedValue, updatedValue)) {
+      session.updateComponentsState(componentKey, convertedValue);
+    } else if (Objects.equals(convertedValue, session.getComponentState(componentKey))) {
+      // For instance: the maximum is 100, the value was 100, and the user typed 500. The state does not change, but the
+      // browser must stop to show 500.
+      session.updateComponentsStateWithModifiedValue(componentKey, convertedValue);
+    } else {
+      session.updateComponentsState(componentKey, convertedValue);
+    }
     registerCallback(sessionId, componentKey);
     return rerun;
   }
@@ -296,6 +424,10 @@ final class StateManager {
     }
     final String hash = hasher.hash().toString();
     sessionState.getMedia().put(hash, mediaEntry);
+    currentExecution.fragmentToMedia.computeIfAbsent(currentExecution.currentFragment == null ?
+                                                         JtContainer.MAIN :
+                                                         currentExecution.currentFragment, k -> new HashSet<>())
+                                    .add(hash);
 
     // /_/media/{hash}?sid={sessionId}
     return Server.MEDIA_PATH + hash + "?" + SESSION_ID_QUERY_PARAM + "=" + currentExecution.sessionId;
@@ -318,9 +450,23 @@ final class StateManager {
    */
   // Contract: CURRENT_EXECUTION_IN_THREAD value will always be set properly, except if the CURRENT_EXECUTION_IN_THREAD already has a value, which would correspond to an incorrect implementation of the endExecution method
   static void beginExecution(final String sessionId, final RenderServer renderServer) {
+    beginExecution(sessionId, renderServer, null);
+  }
+
+  /**
+   * Same as {@link #beginExecution(String, RenderServer)}, to only run a fragment. The rest of the app does not change.
+   *
+   * @param onlyFragment the fragment to run - see {@link #contentOf}. If {@code null}, the whole app runs.
+   */
+  static void beginExecution(final String sessionId,
+                             final RenderServer renderServer,
+                             final @Nullable JtContainer onlyFragment) {
     checkState(CURRENT_EXECUTION_IN_THREAD.get() == null,
                "Attempting to get a context without having removed the previous one. Application is in a bad state. Please reach out to support.");
-    final AppExecution execution = new AppExecution(sessionId, renderServer);
+    final AppExecution execution = new AppExecution(sessionId, renderServer, onlyFragment);
+    if (onlyFragment != null) {
+      execution.takeRestOfApp(LAST_EXECUTIONS.get(sessionId));
+    }
     CURRENT_EXECUTION_IN_THREAD.set(execution);
     execution.renderServer.sendStatus(sessionId, ExecutionStatus.BEGIN, null);
 
@@ -328,7 +474,12 @@ final class StateManager {
                                                                                k -> new InternalSessionState());
 
     // clean-up media - does not happen in endExecution because media need to be available between executions
-    internalSessionState.getMedia().clear();
+    // if only a fragment runs, the media of the rest of the app are still necessary
+    final Set<String> mediaToKeep = execution.fragmentToMedia.values()
+                                                             .stream()
+                                                             .flatMap(Set::stream)
+                                                             .collect(Collectors.toSet());
+    internalSessionState.getMedia().keySet().retainAll(mediaToKeep);
 
     // run callback before everything else
     final String callbackComponentKey = internalSessionState.getCallbackComponentKey();
@@ -351,6 +502,61 @@ final class StateManager {
   }
 
   /**
+   * Returns the function of the fragment, or {@code null} if the fragment is not in the app anymore.
+   */
+  static @Nullable JtRunnable contentOf(final @Nonnull String sessionId, final @Nonnull JtContainer fragment) {
+    final AppExecution lastExecution = LAST_EXECUTIONS.get(sessionId);
+    final Fragment found = lastExecution == null ? null : lastExecution.fragments.get(fragment);
+    return found == null ? null : found.content();
+  }
+
+  /**
+   * Runs the function of a fragment as a part of the current run, and remembers it to be able to run it alone later.
+   */
+  static void runFragment(final @Nonnull JtContainer fragment, final @Nonnull JtRunnable content) {
+    final AppExecution currentExecution = CURRENT_EXECUTION_IN_THREAD.get();
+    checkState(currentExecution != null, "No active execution context. Please reach out to support.");
+    currentExecution.fragments.put(fragment, new Fragment(content, currentExecution.executionPage));
+    final JtContainer outerFragment = currentExecution.currentFragment;
+    currentExecution.currentFragment = fragment;
+    try {
+      content.run();
+    } catch (RuntimeException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new RuntimeException(e);
+    } finally {
+      currentExecution.currentFragment = outerFragment;
+    }
+  }
+
+  /**
+   * Returns the container to use when the developer does not give one.
+   */
+  static @Nonnull JtContainer defaultContainer(final @Nonnull JtContainer containerOfComponent) {
+    final AppExecution currentExecution = CURRENT_EXECUTION_IN_THREAD.get();
+    final boolean useFragment = currentExecution != null
+                                && currentExecution.currentFragment != null
+                                && containerOfComponent.equals(JtContainer.MAIN);
+    return useFragment ? currentExecution.currentFragment : containerOfComponent;
+  }
+
+  // An element must be created by the function of its fragment. If not, it would be lost or added twice when only the
+  // fragment runs.
+  private static void checkIsInCurrentFragment(final @Nonnull AppExecution currentExecution,
+                                               final @Nonnull JtContainer container) {
+    if (Objects.equals(container.getFragment(), currentExecution.currentFragment)) {
+      return;
+    }
+    if (currentExecution.currentFragment != null) {
+      throw new IllegalArgumentException(
+          "The code of a fragment can only add elements to its own fragment. Remove the container in .use(...), or use a container that is created inside the fragment. Container: " + container);
+    }
+    throw new IllegalArgumentException(
+        "Only the code of a fragment can add elements to this fragment. Put this element in the function that is passed to Jt.fragment(...). Container: " + container);
+  }
+
+  /**
    * Usage:
    * - beginExecution
    * - run the user app - it will call addComponent (done via Jt methods)
@@ -361,17 +567,17 @@ final class StateManager {
     final AppExecution currentExecution = CURRENT_EXECUTION_IN_THREAD.get();
     checkState(currentExecution != null, "No active execution context. Please reach out to support.");
 
+    checkIsInCurrentFragment(currentExecution, container);
+
     if (component.requiresUniqueKey()) {
-      if (currentExecution.containerToComponents
-          .values()
-          .stream()
+      if (currentExecution
+          .componentsOfWholeApp()
           .anyMatch(components -> components.containsKey(component.getInternalKey()))) {
         // a component with the same id was already registered while running the app top to bottom
         throw DuplicateWidgetIDException.forDuplicateInternalKey(component);
       }
-      if (component.getUserKey() != null && currentExecution.containerToComponents
-          .values()
-          .stream()
+      if (component.getUserKey() != null && currentExecution
+          .componentsOfWholeApp()
           .anyMatch(components ->
                         components
                             .values()
@@ -413,52 +619,36 @@ final class StateManager {
     }
 
 
-    // Point-of-difference streaming logic
-    final AppExecution lastExecution = LAST_EXECUTIONS.get(currentExecution.sessionId);
-    boolean clearBefore = false;
-
-    currentExecution.containerToCurrentIndex.putIfAbsent(container, 0);
-    currentExecution.containerToFoundDifference.putIfAbsent(container, false);
+    // only send what changed
+    final ContainerDiff diff = currentExecution.diffOf(container);
+    final boolean refresh = session.componentsToRefresh().remove(component.getInternalKey());
+    final ContainerDiff.Splice splice;
     if (container.isInPlace()) {
-      // always reset inPlace containers and clear before
-      currentExecution.containerToCurrentIndex.put(container, 0);
-      currentExecution.containerToFoundDifference.put(container, true);
-      clearBefore = true;
-    }
-    if (currentExecution.clearedLayoutContainers.contains(container.parent())) {
-      currentExecution.containerToFoundDifference.put(container, true);
-    }
-    if (currentExecution.clearedContainers.contains(container)) {
-      currentExecution.containerToFoundDifference.put(container, true);
-    }
-
-    final boolean lookForDifference = !currentExecution.containerToFoundDifference.get(container)
-                                      && lastExecution != null
-                                      && lastExecution.containerToComponents.containsKey(container)
-                                      && currentExecution.containerToCurrentIndex.get(container) < lastExecution.containerToComponents
-        .get(
-            container)
-        .size();
-    if (lookForDifference) {
-      // Get previous component at the same position
-      final JtComponent<?>[] previousComponents = lastExecution.containerToComponents.get(
-                                                                   container).values()
-                                                                                     .toArray(new JtComponent<?>[0]);
-      final JtComponent<?> previousAtIndex = previousComponents[currentExecution.containerToCurrentIndex.get(
-          container)];
-      if (previousAtIndex.contentEquals(component)) {
-        // skip sending - increment index by 1 for container
-        currentExecution.containerToCurrentIndex.merge(container, 1, Integer::sum);
-        return;
-      } else {
-        // Found difference! tell the frontend to clear from this point before adding the component
-        clearBefore = true;
-        // no need to look for a difference anymore - all other components in this run should be appended
-        currentExecution.containerToFoundDifference.put(container, true);
+      splice = diff.addAlone(component, refresh);
+      if (!splice.changesNothing()) {
+        currentExecution.forgetContainersInside(container);
       }
+    } else {
+      splice = diff.add(component, refresh);
+    }
+    if (splice.changesNothing() && !currentExecution.pageChanged) {
+      return;
+    }
+    if (!currentExecution.pageChanged) {
+      currentExecution.pageChanged = true;
+      sendOutdated(currentExecution, container, splice.index());
+    }
+    if (!splice.insert()) {
+      // the element is up to date - remove what was before, if necessary
+      currentExecution.renderServer.send(currentExecution.sessionId,
+                                         null,
+                                         null,
+                                         container,
+                                         splice.index(),
+                                         splice.remove());
+      return;
     }
 
-    // send the component with clear instruction if needed
     final Set<String> registeredInFrontend = session.getRegisteredInFrontend();
     final String frontendRegistrationKey = component.frontendRegistrationKey();
     currentExecution.renderServer.send(currentExecution.sessionId,
@@ -467,22 +657,49 @@ final class StateManager {
                                            null :
                                            component.register(),
                                        container,
-                                       // not necessary to pass the index if a difference has been found and the clear message has been sent already
-                                       currentExecution.containerToFoundDifference.get(container) && !clearBefore ?
-                                           null :
-                                           currentExecution.containerToCurrentIndex.get(
-                                               container),
-                                       clearBefore);
+                                       splice.index(),
+                                       splice.remove());
     // assume that if send does not throw, the message was well received by the frontend and the component was registered properly
     registeredInFrontend.add(frontendRegistrationKey);
-    currentExecution.containerToCurrentIndex.merge(container, 1, Integer::sum);
-    if (component.returnValue() instanceof JtContainer) {
-      currentExecution.clearedContainers.add((JtContainer) component.returnValue());
+    final JtContainer ownContainer = containerOf(component);
+    if (ownContainer != null) {
+      currentExecution.sentContainers.add(ownContainer);
     }
-    // if a layout is cleared, all first level containers inside the layout should be cleaned up too - they are managed by this layout
-    if (component.returnValue() instanceof JtLayout) {
-      currentExecution.clearedLayoutContainers.add(((JtLayout) component.returnValue()).layoutContainer());
+  }
+
+  // tell the frontend which elements were not reached yet by the current run
+  private static void sendOutdated(final @Nonnull AppExecution currentExecution,
+                                   final @Nonnull JtContainer changedContainer,
+                                   final int changedIndex) {
+    final AppExecution lastExecution = LAST_EXECUTIONS.get(currentExecution.sessionId);
+    if (lastExecution == null) {
+      return;
     }
+    final Map<JtContainer, Integer> containerToFirstIndex = new LinkedHashMap<>();
+    lastExecution.containerToDiff.forEach((container, lastDiff) -> {
+      if (!currentExecution.covers(container)) {
+        return;
+      }
+      final int firstIndex = container.equals(changedContainer) ?
+          changedIndex :
+          currentExecution.componentsIn(container).size();
+      if (firstIndex < lastDiff.current().size()) {
+        containerToFirstIndex.put(container, firstIndex);
+      }
+    });
+    if (!containerToFirstIndex.isEmpty()) {
+      currentExecution.renderServer.sendOutdated(currentExecution.sessionId, containerToFirstIndex);
+    }
+  }
+
+  // the container that is created by the component, if it is a container or a layout. The columns of a layout are inside
+  // the container of the layout.
+  private static @Nullable JtContainer containerOf(final @Nonnull JtComponent<?> component) {
+    final Object value = component.returnValue();
+    if (value instanceof JtContainer container) {
+      return container;
+    }
+    return value instanceof JtLayout layout ? layout.layoutContainer() : null;
   }
 
   /**
@@ -497,31 +714,46 @@ final class StateManager {
       final AppExecution currentExecution = CURRENT_EXECUTION_IN_THREAD.get();
       checkState(currentExecution != null, "No active execution context. Please reach out to support.");
       final AppExecution previousExecution = LAST_EXECUTIONS.get(currentExecution.sessionId);
-      // empty containers that did not appear in the current execution
-      // clean up the end of containers that had their number of components decrease - can happen if no clear is triggered, eg if only a statement is removed
+      // remove the elements that are not in the app anymore
       if (previousExecution != null) {
-        for (final JtContainer containerInPrevious : previousExecution.containerToComponents.keySet()) {
-          if (currentExecution.containerToComponents.containsKey(containerInPrevious)) {
-            final LinkedHashMap<String, JtComponent<?>> currentComponents = currentExecution.containerToComponents.get(
-                containerInPrevious);
-            final LinkedHashMap<String, JtComponent<?>> previousComponents = previousExecution.containerToComponents.get(
-                containerInPrevious);
-            if (previousComponents.size() > currentComponents.size()) {
-              currentExecution.renderServer.send(currentExecution.sessionId,
-                                                 null,
-                                                 null,
-                                                 containerInPrevious,
-                                                 currentComponents.size(),
-                                                 true);
+        final Set<JtContainer> containersInPage = new HashSet<>();
+        // the containers of a layout, for instance its columns, are the direct children of these containers
+        final Set<JtContainer> layoutsInPage = new HashSet<>();
+        for (final ContainerDiff diff : currentExecution.containerToDiff.values()) {
+          for (final JtComponent<?> component : diff.current()) {
+            if (component.returnValue() instanceof JtContainer container) {
+              containersInPage.add(container);
+            } else if (component.returnValue() instanceof JtLayout layout) {
+              layoutsInPage.add(layout.layoutContainer());
             }
-          } else {
-            // some container is not used anymore - empty it - it's the responsibility of the container to not appear when empty
-            currentExecution.renderServer.send(currentExecution.sessionId, null, null, containerInPrevious, 0, true);
+          }
+        }
+        for (final JtContainer container : previousExecution.containerToDiff.keySet()) {
+          if (!currentExecution.covers(container)) {
+            continue;
+          }
+          final boolean isInPage = container.parent() == null
+                                   || container.equals(currentExecution.onlyFragment)
+                                   || containersInPage.contains(container)
+                                   || layoutsInPage.contains(container.parent());
+          if (!isInPage) {
+            // nothing to do: the element that contains this container was removed
+            continue;
+          }
+          final ContainerDiff.Splice splice = currentExecution.diffOf(container).finish();
+          if (!splice.changesNothing()) {
+            currentExecution.renderServer.send(currentExecution.sessionId,
+                                               null,
+                                               null,
+                                               container,
+                                               splice.index(),
+                                               splice.remove());
           }
         }
       }
 
       final InternalSessionState session = SESSIONS.get(currentExecution.sessionId);
+      final Set<String> resetComponents = new HashSet<>();
       for (final Map.Entry<JtContainer, LinkedHashMap<String, JtComponent<?>>> e : currentExecution.containerToComponents.entrySet()) {
         final JtContainer container = e.getKey();
         final LinkedHashMap<String, JtComponent<?>> currentComponents = e.getValue();
@@ -538,28 +770,21 @@ final class StateManager {
 
         // clear form to default values
         if (!session.formComponentsToReset().isEmpty() && container.getParentFormComponentKey() != null) {
-          // exploit the ordering of the linked hashmap to know the correct index to override
-          int i = 0;
-          for (final Map.Entry<String, JtComponent<?>> entry : currentComponents.entrySet()) {
-            if (session.formComponentsToReset().contains(entry.getKey())) {
-              final JtComponent<?> component = entry.getValue();
+          final List<JtComponent<?>> componentsInPage = currentExecution.componentsIn(container);
+          for (int i = 0; i < componentsInPage.size(); i++) {
+            final JtComponent<?> component = componentsInPage.get(i);
+            if (session.formComponentsToReset().contains(component.getInternalKey())) {
               component.resetToInitialValue();
-              checkState(entry.getKey().equals(component.getInternalKey()),
-                         "Implementation error. Please reach out to support"); // used to find bug quicluy during state rewrite
               session.upsertComponentsState(component);
               // registrationHtml is never necessary here - skipping the check/update of the registeredInFrontend Set
-              currentExecution.renderServer.send(currentExecution.sessionId,
-                                                 component.render(),
-                                                 null,
-                                                 container,
-                                                 i,
-                                                 false);
+              currentExecution.renderServer.send(currentExecution.sessionId, component.render(), null, container, i, 1);
+              resetComponents.add(component.getInternalKey());
             }
-            i++;
           }
-          session.formComponentsToReset().clear();
         }
       }
+      // a form can have several containers, for instance columns - so only do this once all containers were visited
+      session.formComponentsToReset().removeAll(resetComponents);
 
       if (previousExecution != null) {
         // remove component states from session state if:
@@ -568,19 +793,26 @@ final class StateManager {
         for (final Map<String, JtComponent<?>> m : currentExecution.containerToComponents.values()) {
           componentsUsedInExecutionKeys.addAll(m.keySet());
         }
-        for (final Map<String, JtComponent<?>> m : previousExecution.containerToComponents.values()) {
+        for (final Map.Entry<JtContainer, LinkedHashMap<String, JtComponent<?>>> e : previousExecution.containerToComponents.entrySet()) {
+          if (!currentExecution.covers(e.getKey())) {
+            continue;
+          }
           // remove components state for components that:
-          m.values()
+          e.getValue()
+           .values()
            .stream()
            // component was not present in the current execution
            .filter(c -> !componentsUsedInExecutionKeys.contains(c.getInternalKey()))
            // component does not have a user key OR component has flag noPersist
-           .filter(e -> e.getUserKey() == null || e.isNoPersist())
+           .filter(c -> c.getUserKey() == null || c.isNoPersist())
            .map(JtComponent::getInternalKey)
            .forEach(session::removeComponentState);
         }
       }
 
+      if (currentExecution.onlyFragment != null) {
+        currentExecution.addRestOfApp(previousExecution);
+      }
       LAST_EXECUTIONS.put(currentExecution.sessionId, currentExecution);
       currentExecution.renderServer.sendStatus(currentExecution.sessionId,
                                                ExecutionStatus.END,
@@ -659,11 +891,11 @@ final class StateManager {
   }
 
   private static @Nullable JtComponent<?> findIn(StateManager.AppExecution execution, String internalKey) {
-    return execution.containerToComponents.values().stream()
-                                          .filter(c -> c.containsKey(internalKey))
-                                          .findFirst()
-                                          .map(m -> m.get(internalKey))
-                                          .orElse(null);
+    return execution.componentsOfWholeApp()
+                    .filter(c -> c.containsKey(internalKey))
+                    .findFirst()
+                    .map(m -> m.get(internalKey))
+                    .orElse(null);
   }
 
 

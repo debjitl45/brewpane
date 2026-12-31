@@ -240,6 +240,14 @@ public class RadioComponent<T> extends JtComponent<@Nullable T> {
     };
   }
 
+  /**
+   * The value is one of the options, which are objects of the app. A copy made with JSON would not be the same object.
+   */
+  @Override
+  protected T copyInitialValue(final @Nonnull T value) {
+    return value;
+  }
+
   @Override
   protected @Nullable T convert(Object rawValue) {
     final int index;

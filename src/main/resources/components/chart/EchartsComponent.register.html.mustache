@@ -61,6 +61,32 @@
             this.option = {};
             this.chart = null;
             this.resizeObserver = null;
+            this.handlePageThemeChange = () => {
+                // the colors of a chart are chosen when it is created
+                if (this.chart && this.theme === 'default') {
+                    this.chart.dispose();
+                    this.chart = window.echarts.init(this.shadowRoot.querySelector("#container"), this.themeToUse());
+                    this.chart.setOption(this.optionToUse());
+                }
+            };
+        }
+
+        connectedCallback() {
+            super.connectedCallback();
+            window.addEventListener('javelit-theme-change', this.handlePageThemeChange);
+        }
+
+        // If the app did not choose a theme, the chart follows the theme of the page. dark is a built-in theme of ECharts.
+        followsDarkPage() {
+            return this.theme === 'default' && document.documentElement.dataset.theme === 'dark';
+        }
+
+        themeToUse() {
+            return this.followsDarkPage() ? 'dark' : this.theme;
+        }
+
+        optionToUse() {
+            return this.followsDarkPage() ? {backgroundColor: 'transparent', ...this.option} : this.option;
         }
 
         firstUpdated() {
@@ -132,17 +158,15 @@
             }
             if (!this.chart && window.echarts) {
                 let container = this.shadowRoot.querySelector("#container");
-                this.chart = window.echarts.init(container, this.theme);
-                const resizeObserver = new ResizeObserver((entries) => {
-                    this.chart.resize();
-                })
-                resizeObserver.observe(container);
+                this.chart = window.echarts.init(container, this.themeToUse());
+                this.resizeObserver = new ResizeObserver(() => this.chart?.resize());
+                this.resizeObserver.observe(container);
             }
         }
 
         updated(changedProperties) {
             if (changedProperties.has('option')) {
-                this.chart.setOption(this.option);
+                this.chart.setOption(this.optionToUse());
             }
             if (changedProperties.has('height')) {
                 this.style.setProperty('--min-height', this.height + 'px');
@@ -151,6 +175,7 @@
         }
 
         disconnectedCallback() {
+            window.removeEventListener('javelit-theme-change', this.handlePageThemeChange);
             if (this.resizeObserver) {
                 this.resizeObserver.disconnect();
             }
@@ -173,7 +198,7 @@
 
         updateChart() {
             if (!this.chart) return;
-            this.chart.setOption(this.option);
+            this.chart.setOption(this.optionToUse());
         }
     }
 

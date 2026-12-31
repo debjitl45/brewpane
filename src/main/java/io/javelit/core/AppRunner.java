@@ -26,6 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import org.intellij.lang.annotations.Language;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,6 +90,14 @@ final class AppRunner {
    * @throws CompilationException if it is called for the first time, the files have never been compiled and the compilation failed
    */
   void runApp(final String sessionId) {
+    runApp(sessionId, null);
+  }
+
+  /**
+   * @param fragment if not null, only this fragment runs. If the fragment asks for a rerun, the whole app runs.
+   * @throws CompilationException see {@link #runApp(String)}
+   */
+  void runApp(final String sessionId, final @Nullable JtContainer fragment) {
     // if necessary: load the app for the first time
     if (entrypointRef.get() == null) {
       StateManager.beginExecution(sessionId, renderServer);
@@ -113,7 +122,9 @@ final class AppRunner {
 
     int reruns = 0;
     long windowStart = System.nanoTime();
-    while (runOnce(sessionId)) {
+    JtContainer fragmentToRun = fragment;
+    while (runOnce(sessionId, fragmentToRun)) {
+      fragmentToRun = null;
       if (Thread.currentThread().isInterrupted()) {
         LOG.info("Session {} is being closed. Ignoring the rerun request.", sessionId);
         return;
@@ -138,13 +149,15 @@ final class AppRunner {
   /**
    * Run the app from top to bottom, once.
    *
+   * @param fragment if not null, only run this fragment
    * @return true if the app asked for a rerun
    */
-  private boolean runOnce(final String sessionId) {
+  private boolean runOnce(final String sessionId, final @Nullable JtContainer fragment) {
     boolean doRerun = false;
     Consumer<String> runAfterBreak = null;
     try {
-      StateManager.beginExecution(sessionId, renderServer);
+      final JtRunnable fragmentContent = fragment == null ? null : StateManager.contentOf(sessionId, fragment);
+      StateManager.beginExecution(sessionId, renderServer, fragmentContent == null ? null : fragment);
       // Apps may call ServiceLoader.load(SomeClass.class). This would use the current thread context classloader (not set here) or fallback to the System classloader.
       // We need to use the HotClassLoader used to define the mainMethod
       // NOTE: this is only necessary for when the mainMethod is built from a file but this should have no
@@ -153,7 +166,8 @@ final class AppRunner {
       try {
         final Reloader.AppEntrypoint entrypoint = entrypointRef.get();
         Thread.currentThread().setContextClassLoader(entrypoint.classLoader());
-        entrypoint.runnable().run();
+        final JtRunnable content = fragmentContent == null ? entrypoint.runnable() : fragmentContent;
+        content.run();
       } catch (RuntimeException e) {
         throw e;
       } catch (Exception e) {

@@ -30,18 +30,20 @@ public final class JtContainer {
 
   public static final Set<String> RESERVED_PATHS = Set.of("main", "sidebar");
 
-  public static final JtContainer MAIN = new JtContainer("main", null, false, false);
-  public static final JtContainer SIDEBAR = new JtContainer("sidebar", null, false, false);
+  public static final JtContainer MAIN = new JtContainer("main", null, false, false, false);
+  public static final JtContainer SIDEBAR = new JtContainer("sidebar", null, false, false, false);
 
   private final @Nonnull List<@NotNull String> path;
   private final @Nullable JtContainer parent;
   private final boolean inPlace;
   private final boolean formContainer;
+  private final boolean fragmentContainer;
 
   private JtContainer(final @NotNull String key,
                       @Nullable JtContainer parent,
                       final boolean inPlace,
-                      final boolean formContainer) {
+                      final boolean formContainer,
+                      final boolean fragmentContainer) {
     if (key.contains(",")) {
       throw new IllegalArgumentException(
           "Container path cannot contain a comma. Please remove the comma from your key or container path.");
@@ -52,6 +54,7 @@ public final class JtContainer {
     }
     this.inPlace = inPlace;
     this.formContainer = formContainer;
+    this.fragmentContainer = fragmentContainer;
     this.parent = parent;
     if (this.parent == null) {
       this.path = List.of(key);
@@ -64,11 +67,11 @@ public final class JtContainer {
   }
 
   public JtContainer child(final @NotNull String key) {
-    return new JtContainer(key, this, false, false);
+    return new JtContainer(key, this, false, false, false);
   }
 
   public JtContainer inPlaceChild(final @NotNull String key) {
-    return new JtContainer(key, this, true, false);
+    return new JtContainer(key, this, true, false, false);
   }
 
   public JtContainer formChild(final @NotNull String key) {
@@ -77,7 +80,13 @@ public final class JtContainer {
                   "Attempting to create a form with key %s in a form %s. A form cannot be embedded inside another form.",
                   key,
                   parentFormComponentKey);
-    return new JtContainer(key, this, false, true);
+    return new JtContainer(key, this, false, true, false);
+  }
+
+  public JtContainer fragmentChild(final @NotNull String key) {
+    checkArgument(this.getParentFormComponentKey() == null,
+                  "A fragment cannot be used inside a form, because the inputs of a form do not rerun the app. Put the form inside the fragment instead.");
+    return new JtContainer(key, this, false, false, true);
   }
 
   @Nonnull
@@ -94,6 +103,32 @@ public final class JtContainer {
   @Nullable
   JtContainer parent() {
     return parent;
+  }
+
+  /**
+   * Returns the closest fragment that contains this container. If this container is a fragment, returns this container.
+   * Returns {@code null} if this container is not in a fragment.
+   */
+  @Nullable
+  JtContainer getFragment() {
+    for (JtContainer current = this; current != null; current = current.parent) {
+      if (current.fragmentContainer) {
+        return current;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether this container is inside the other container, at any depth. A container is not inside itself.
+   */
+  boolean isInside(final @Nonnull JtContainer other) {
+    for (JtContainer ancestor = parent; ancestor != null; ancestor = ancestor.parent) {
+      if (ancestor.equals(other)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
