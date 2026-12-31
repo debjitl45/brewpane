@@ -15,6 +15,7 @@
  */
 package io.javelit.core.utils;
 
+import com.google.common.html.HtmlEscapers;
 import jakarta.annotation.Nonnull;
 
 public class EmbedUtils {
@@ -27,7 +28,7 @@ public class EmbedUtils {
         <iframe src='%s' allow='camera;microphone;clipboard-read;clipboard-write;'
         style='background-color:#f5f5f5;animation:iframe-pulse 1.5s ease-in-out infinite;width:100%%;height:%spx;border:0;'
         loading="lazy"></iframe>
-        """.formatted(embedUrl.replace("'", "\\'"),
+        """.formatted(HtmlEscapers.htmlEscaper().escape(embedUrl),
                       height);
   }
 

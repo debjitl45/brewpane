@@ -111,6 +111,15 @@ public class Cli implements Callable<Integer> {
         defaultValue = "600")
     private int disconnectedSessionTTL;
 
+    @SuppressWarnings("unused")
+    @Option(names = {"--no-dev-mode"},
+        description = """
+            Never give developer features, such as error details and "Clear cache", to anyone.
+            By default, they are given to clients that connect from this machine without going through a proxy.
+            Use this option when the app is served by a proxy that runs on this machine.
+            """)
+    private boolean noDevMode;
+
     @Override
     public Integer call() throws Exception {
       final Level logLevel = Level.valueOf(this.logLevel);
@@ -154,6 +163,7 @@ public class Cli implements Callable<Integer> {
         builder.basePath(basePath);
       }
       builder.disconnectedSessionTTL(java.time.Duration.ofSeconds(disconnectedSessionTTL));
+      builder.devMode(!noDevMode);
 
       final Server server = builder.build();
 
