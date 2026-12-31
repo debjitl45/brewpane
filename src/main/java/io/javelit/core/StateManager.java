@@ -329,6 +329,7 @@ final class StateManager {
 
     // run callback before everything else
     final String callbackComponentKey = internalSessionState.getCallbackComponentKey();
+    internalSessionState.setCallbackComponentKey(null);
     if (callbackComponentKey != null) {
       final JtComponent<?> jtComponent = LAST_EXECUTIONS.get(sessionId)
           .containerToComponents
