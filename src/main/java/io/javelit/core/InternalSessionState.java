@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -65,6 +66,10 @@ final class InternalSessionState {
   // set of component keys to reset after the run of the script - the update has to be sent to the frontend.
   private final Set<String> formComponentsToReset = new HashSet<>();
 
+  // set of component keys for which the browser may show a value that is not the current value.
+  // They must be sent again in the next run, even if they look the same as in the previous run.
+  private final Set<String> componentsToRefresh = new HashSet<>();
+
   // the content of JtComponent.register() only has to be sent once to the frontend per session
   // this set maintains the registered components
   private final Set<String> registeredInFrontend = new HashSet<>();
@@ -81,7 +86,8 @@ final class InternalSessionState {
   void clearStates() {
     userState.clear();
     removeAllComponentsWithPrefix("");
-    formComponentsToReset.addAll(pendingInFormComponentsState.keySet());
+    // the page shows these values, but they are lost
+    pendingInFormComponentsState.values().forEach(pending -> formComponentsToReset.addAll(pending.keySet()));
     pendingInFormComponentsState.clear();
   }
 
@@ -137,6 +143,27 @@ final class InternalSessionState {
 
   // corresponds to a frontend update
   void updateComponentsState(final @Nonnull String componentKey, final Object updatedValue) {
+    setComponentsState(componentKey, updatedValue);
+    lastFrontendUpdate = componentKey;
+  }
+
+  // corresponds to a frontend update that was modified by the component, for instance because the value was too big
+  void updateComponentsStateWithModifiedValue(final @Nonnull String componentKey, final Object updatedValue) {
+    componentsToRefresh.add(componentKey);
+    updateComponentsState(componentKey, updatedValue);
+  }
+
+  // corresponds to an update made by the code of the app
+  void updateComponentsStateFromApp(final @Nonnull String componentKey, final Object updatedValue) {
+    setComponentsState(componentKey, updatedValue);
+    componentsToRefresh.add(componentKey);
+    if (componentKey.equals(lastFrontendUpdate)) {
+      // the frontend does not show this new value yet
+      lastFrontendUpdate = null;
+    }
+  }
+
+  private void setComponentsState(final @Nonnull String componentKey, final Object updatedValue) {
     // this is a precondition - caller already ensures (and must), but keeping it here for safer refactorings and early catching of bugs
     checkState(componentsState.containsKey(componentKey), "Implementation error. Please reach out to support.");
     componentsState.put(componentKey, updatedValue);
@@ -144,11 +171,15 @@ final class InternalSessionState {
       final String prefixedUserKey = internalKeyToUserKey.get(componentKey);
       userVisibleComponentsState.put(prefixedUserKey, updatedValue);
     }
-    lastFrontendUpdate = componentKey;
   }
 
   void updateAllComponentsState(final Map<@NotNull String, @Nullable Object> componentKeyToUpdatedValue) {
     for (final Map.Entry<String, Object> entry : componentKeyToUpdatedValue.entrySet()) {
+      if (Objects.equals(entry.getValue(), componentsState.get(entry.getKey()))) {
+        // the user changed the input, but the value is the same as before
+        // either the user went back to the same value, or the component modified the value: the raw value is not known here
+        componentsToRefresh.add(entry.getKey());
+      }
       updateComponentsState(entry.getKey(), entry.getValue());
     }
   }
@@ -172,6 +203,10 @@ final class InternalSessionState {
 
   Set<String> formComponentsToReset() {
     return formComponentsToReset;
+  }
+
+  Set<String> componentsToRefresh() {
+    return componentsToRefresh;
   }
 
   void setUrlContext(UrlContext urlContext) {

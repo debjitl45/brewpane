@@ -22,10 +22,12 @@ import java.util.Map;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import io.javelit.components.chart.EchartsComponent;
+import io.javelit.components.data.MetricComponent;
 import io.javelit.components.data.TableComponent;
 import io.javelit.components.input.ButtonComponent;
 import io.javelit.components.input.CheckboxComponent;
 import io.javelit.components.input.DateInputComponent;
+import io.javelit.components.input.MultiSelectComponent;
 import io.javelit.components.input.NumberInputComponent;
 import io.javelit.components.input.RadioComponent;
 import io.javelit.components.input.SelectBoxComponent;
@@ -38,7 +40,9 @@ import io.javelit.components.layout.ContainerComponent;
 import io.javelit.components.layout.ExpanderComponent;
 import io.javelit.components.layout.FormComponent;
 import io.javelit.components.layout.FormSubmitButtonComponent;
+import io.javelit.components.layout.FragmentComponent;
 import io.javelit.components.layout.PopoverComponent;
+import io.javelit.components.layout.RecordForm;
 import io.javelit.components.layout.TabsComponent;
 import io.javelit.components.media.AudioComponent;
 import io.javelit.components.media.AudioInputComponent;
@@ -47,6 +51,7 @@ import io.javelit.components.media.ImageComponent;
 import io.javelit.components.media.PdfComponent;
 import io.javelit.components.multipage.PageLinkComponent;
 import io.javelit.components.status.CalloutComponent;
+import io.javelit.components.status.ProgressComponent;
 import io.javelit.components.text.CodeComponent;
 import io.javelit.components.text.HtmlComponent;
 import io.javelit.components.text.MarkdownComponent;
@@ -388,6 +393,31 @@ public final class Jt {
   }
 
   /**
+   * Display a progress bar.
+   * <p>
+   * To update a progress bar during a long task, put it in a {@link Jt#empty()} container.
+   * <p>
+   * Examples:
+   * Follow a long task
+   * {@snippet file = "ProgressApp.java"}
+   *
+   * @param percent The progress, between {@code 0} and {@code 100}. CAUTION: in Java, {@code done / total} is an integer if
+   *                both numbers are integers. Use {@code 100 * done / total}.
+   */
+  public static ProgressComponent.Builder progress(final int percent) {
+    return new ProgressComponent.Builder(percent);
+  }
+
+  /**
+   * Display a progress bar.
+   *
+   * @param ratio The progress, between {@code 0.0} and {@code 1.0}
+   */
+  public static ProgressComponent.Builder progress(final double ratio) {
+    return new ProgressComponent.Builder(ratio);
+  }
+
+  /**
    * Insert HTML into your app.
    * <p>
    * Adding custom HTML to your app impacts safety, styling, and maintainability.
@@ -548,6 +578,41 @@ public final class Jt {
   }
 
   /**
+   * Insert a part of the app that can run alone. When the user interacts with an input inside the fragment, only the
+   * function of the fragment runs again. The rest of the app does not run, and does not change.
+   * <p>
+   * Use a fragment when a part of the app changes often, and the rest of the app is slow.
+   * <pre>
+   * {@code
+   * Jt.fragment(() -> {
+   *   int size = Jt.slider("Size").use().intValue();
+   *   Jt.text("Size: " + size).use();
+   * }).use();
+   * }
+   * </pre>
+   * Rules:
+   * <ul>
+   *     <li>Inside the function, {@code .use()} adds elements to the fragment. A fragment cannot add elements to the
+   *     sidebar or to a container that was created outside. To put the whole fragment in a container, pass the container to
+   *     the fragment: {@code Jt.fragment(...).use(container)}</li>
+   *     <li>The function can read the variables of the app, but they keep the value of the last run of the whole app. To
+   *     give a value to the rest of the app, put it in {@code Jt.sessionState()}, then call {@code Jt.rerun()}</li>
+   *     <li>{@code Jt.rerun()} inside a fragment runs the whole app</li>
+   *     <li>A fragment can contain a form or another fragment, but it cannot be used inside a form</li>
+   *     <li>If the same function is used by several fragments, for instance in a loop, give a {@code .key()} to each of
+   *     them</li>
+   * </ul>
+   * Examples:
+   * A slow app with a fast part
+   * {@snippet file = "FragmentApp.java"}
+   *
+   * @param content The function that adds the elements of the fragment
+   */
+  public static FragmentComponent.Builder fragment(final @Nonnull JtRunnable content) {
+    return new FragmentComponent.Builder(content);
+  }
+
+  /**
    * Insert containers laid out as side-by-side columns.
    * <p>
    * Inserts a number of multi-element containers laid out side-by-side and returns a list of container objects.
@@ -694,6 +759,31 @@ public final class Jt {
   }
 
   /**
+   * Create a form from a Java record. The type of each field gives the input:
+   * <ul>
+   *     <li>{@code String}: a text input</li>
+   *     <li>{@code int}, {@code long}, {@code float}, {@code double} and their object versions: a number input</li>
+   *     <li>{@code boolean}: a checkbox</li>
+   *     <li>{@code LocalDate}: a date input</li>
+   *     <li>an enum: a select box, and a list of an enum: a multiselect</li>
+   * </ul>
+   * A submit button is added at the end. {@code use()} returns the record only in the run that follows a click on this
+   * button. Else it returns {@code null}. To keep the record, put it in {@code Jt.sessionState()}.
+   * <p>
+   * To check the values, throw an {@code IllegalArgumentException} in the constructor of the record. Its message is shown
+   * in the form, and {@code use()} returns {@code null}.
+   * <p>
+   * Examples:
+   * Sign up with a record
+   * {@snippet file = "RecordFormApp.java"}
+   *
+   * @param recordType The class of the record, for instance {@code Person.class}
+   */
+  public static <R extends Record> RecordForm.Builder<R> form(final @Nonnull Class<R> recordType) {
+    return new RecordForm.Builder<>(recordType);
+  }
+
+  /**
    * Display a form submit button.
    * <p>
    * When clicked, all widget values inside the form will be sent from the user's browser to the Javelit server in a batch.
@@ -821,6 +911,22 @@ public final class Jt {
   public static <T> SelectBoxComponent.Builder<T> selectbox(@Language("markdown") final @Nonnull String label,
                                                             final @Nonnull List<T> options) {
     return new SelectBoxComponent.Builder<>(label, options);
+  }
+
+  /**
+   * Display a multiselect widget. The multiselect widget starts as empty, except if {@code value} is used.
+   * <p>
+   * Examples:
+   * Pick several options
+   * {@snippet file = "MultiSelectApp.java"}
+   *
+   * @param label   A short label explaining to the user what this select widget is for. Markdown is supported, see {@link Jt#markdown(String)} for more details.
+   * @param options The list of options to choose from
+   * @return the list of selected options, in the order they were selected
+   */
+  public static <T> MultiSelectComponent.Builder<T> multiselect(@Language("markdown") final @Nonnull String label,
+                                                                final @Nonnull List<T> options) {
+    return new MultiSelectComponent.Builder<>(label, options);
   }
 
   public static JtPage.Builder page(final @Nonnull Class<?> pageApp) {
@@ -957,6 +1063,24 @@ public final class Jt {
    */
   public static EchartsComponent.Builder echarts(final @Language("json") String chartOptionJson) {
     return new EchartsComponent.Builder(chartOptionJson);
+  }
+
+  /**
+   * Display a metric in big bold font, with an optional indicator of how the metric changed.
+   * <p>
+   * Tip: if you want to display a large number, it may be a good idea to shorten it or to format it, for instance with
+   * {@code "%,d".formatted(1234567)}.
+   * <p>
+   * Examples:
+   * Show several metrics in a row
+   * {@snippet file = "MetricApp.java"}
+   *
+   * @param label The header or title for the metric. Markdown is supported, see {@link Jt#markdown(String)} for more details.
+   * @param value The value of the metric, usually a number or a text. If this is {@code null}, a long dash is displayed.
+   */
+  public static MetricComponent.Builder metric(@Language("markdown") final @Nonnull String label,
+                                               final @Nullable Object value) {
+    return new MetricComponent.Builder(label, value);
   }
 
   /**

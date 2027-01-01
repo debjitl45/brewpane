@@ -15,6 +15,8 @@
  */
 package io.javelit.core;
 
+// @FunctionalInterface is also used by JtComponentBuilder#generateInternalKey
+@FunctionalInterface
 public interface JtRunnable {
   void run() throws Exception;
 }

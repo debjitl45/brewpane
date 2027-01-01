@@ -1,0 +1,137 @@
+{{!
+    Copyright © 2025 Cyril de Catheu (cdecatheu@hey.com)
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+}}
+<script type="module">
+    import {LitElement, html, css, unsafeHTML} from '{{ LIT_DEPENDENCY }}';
+
+    class JtMetric extends LitElement {
+        static styles = css`
+            {{{ MARKDOWN_CSS }}}
+
+            :host {
+                display: block;
+                box-sizing: border-box;
+                margin: var(--jt-spacing-md) 0;
+                width: var(--metric-width, 100%);
+                max-width: 100%;
+                font-family: var(--jt-font-family);
+            }
+
+            :host([width="content"]) {
+                width: fit-content;
+            }
+
+            :host([border]) {
+                padding: var(--jt-spacing-lg);
+                border: 1px solid var(--jt-border-color);
+                border-radius: var(--jt-border-radius-lg);
+            }
+
+            .label-row {
+                display: flex;
+                align-items: center;
+                gap: var(--jt-spacing-xs);
+                font-size: var(--jt-font-size-sm);
+                line-height: var(--jt-line-height-normal);
+                color: var(--jt-text-secondary);
+            }
+
+            .label,
+            .value {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .value {
+                font-size: var(--jt-font-size-4xl);
+                line-height: var(--jt-line-height-tight);
+                color: var(--jt-text-primary);
+            }
+
+            .delta {
+                margin-top: var(--jt-spacing-xs);
+                font-size: var(--jt-font-size-base);
+                line-height: var(--jt-line-height-normal);
+                overflow-wrap: anywhere;
+            }
+
+            .delta.good {
+                color: var(--jt-success-color);
+            }
+
+            .delta.bad {
+                color: var(--jt-danger-color);
+            }
+
+            .delta.off {
+                color: var(--jt-text-secondary);
+            }
+        `;
+
+        static properties = {
+            label: {type: String},
+            value: {type: String},
+            delta: {type: String},
+            deltaDirection: {type: String, attribute: 'delta-direction'},
+            deltaTone: {type: String, attribute: 'delta-tone'},
+            help: {type: String},
+            labelVisibility: {type: String, attribute: 'label-visibility'},
+            border: {type: Boolean, reflect: true},
+            width: {type: String, reflect: true}
+        };
+
+        constructor() {
+            super();
+            this.label = '';
+            this.value = '';
+            this.labelVisibility = 'visible';
+            this.width = 'stretch';
+        }
+
+        willUpdate(changedProperties) {
+            if (changedProperties.has('width')) {
+                if (/^\d+$/.test(this.width)) {
+                    this.style.setProperty('--metric-width', `${this.width}px`);
+                } else {
+                    this.style.removeProperty('--metric-width');
+                }
+            }
+        }
+
+        render() {
+            return html`
+                ${this.labelVisibility !== 'collapsed' ? html`
+                    <div class="label-row">
+                        ${this.labelVisibility === 'hidden' ? html`&nbsp;` : html`
+                            <div class="label markdown-content">${unsafeHTML(this.label)}</div>
+                            ${this.help ? html`<jt-tooltip text="${this.help}"></jt-tooltip>` : ''}
+                        `}
+                    </div>
+                ` : ''}
+                <div class="value" title="${this.value}">${this.value}</div>
+                ${this.delta ? html`
+                    <div class="delta ${this.deltaTone}">
+                        <span class="arrow" aria-hidden="true">${this.deltaDirection === 'down' ? '↓' : '↑'}</span>
+                        <span class="delta-text">${this.delta}</span>
+                    </div>
+                ` : ''}
+            `;
+        }
+    }
+
+    customElements.define('jt-metric', JtMetric);
+</script>

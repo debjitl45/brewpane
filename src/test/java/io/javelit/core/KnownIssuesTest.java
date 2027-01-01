@@ -61,6 +61,7 @@ class KnownIssuesTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final AtomicInteger ORDERS = new AtomicInteger();
+  private static final AtomicInteger CACHE_MISSES = new AtomicInteger();
 
   @Test
   void widgetWithCapturingCallbackKeepsItsValue() throws Exception {
@@ -146,6 +147,8 @@ class KnownIssuesTest {
       throw new AssertionError("a library was not initialised");
     };
     try (final TestApp server = new TestApp(app); final Tab tab = server.open("127.0.0.1")) {
+      // the details of an error are sent after the end of the run
+      waitUntil(() -> tab.html().contains("a library was not initialised"), 10);
       assertThat(tab.html()).contains("a library was not initialised");
     }
   }
@@ -163,9 +166,55 @@ class KnownIssuesTest {
     final Server fromFile = Server.builder(file, PortAllocator.getNextAvailablePort()).host("127.0.0.1")
                                   .buildSystem(BuildSystem.RUNTIME).build();
     try (final TestApp server = new TestApp(fromFile); final Tab tab = server.open("127.0.0.1")) {
+      // the details of an error are sent after the end of the run
+      waitUntil(() -> tab.html().contains("a library was not initialised"), 10);
       assertThat(tab.html()).contains("a library was not initialised");
     } finally {
       JavelitTestHelper.cleanupTempDir(file.getParent());
+    }
+  }
+
+  private static void noteAndForm() {
+    Jt.cache().computeIfAbsentInt("KnownIssuesTest.rate", k -> CACHE_MISSES.incrementAndGet());
+    final String note = Jt.textArea("Note").use();
+    final JtContainer form = Jt.form().key("form").use();
+    final String name = Jt.textInput("Name").value("nobody").use(form);
+    final boolean sent = Jt.formSubmitButton("Send").use(form);
+    Jt.text("note=%s, sent=%s".formatted(note, sent ? name : "nothing")).use();
+  }
+
+  @Test
+  void clearingTheCacheKeepsWhatOtherVisitorsTyped() throws Exception {
+    try (final TestApp server = new TestApp(KnownIssuesTest::noteAndForm);
+         final Tab visitor = server.open("127.0.0.1");
+         final Tab developer = server.open("127.0.0.1")) {
+      // the name waits in the form. The note comes after it, so once the note is there, the server has both.
+      visitor.sendAsync(visitor.updateMessage("jt-text-input", "\"Asha\""));
+      visitor.update("jt-text-area", "\"hello\"");
+
+      final int missesBefore = CACHE_MISSES.get();
+      developer.send("{\"type\":\"clear_cache\"}");
+      assertThat(CACHE_MISSES).as("the cache is cleared").hasValueGreaterThan(missesBefore);
+
+      visitor.update("jt-form-submit-button", "true");
+      assertThat(visitor.html()).contains("note=hello, sent=Asha").doesNotContain("sent=nobody");
+      assertThat(visitor.messages).noneMatch(m -> m.path("type").asText().equals("modal_error"));
+    }
+  }
+
+  @Test
+  void clearingTheCacheResetsThePageOfTheDeveloper() throws Exception {
+    try (final TestApp server = new TestApp(KnownIssuesTest::noteAndForm); final Tab developer = server.open("127.0.0.1")) {
+      developer.sendAsync(developer.updateMessage("jt-text-input", "\"Asha\""));
+      developer.update("jt-text-area", "\"hello\"");
+      final String submit = developer.updateMessage("jt-form-submit-button", "true");
+
+      developer.messages.clear();
+      developer.send("{\"type\":\"clear_cache\"}");
+      // the name was not submitted yet, but the browser shows it: the box must be sent again, to show what the server has
+      assertThat(developer.html()).contains("note=, sent=nothing", "value=\"nobody\"");
+      developer.send(submit);
+      assertThat(developer.html()).contains("note=, sent=nobody");
     }
   }
 
@@ -510,8 +559,12 @@ class KnownIssuesTest {
       return latest;
     }
 
+    String updateMessage(final String tag, final String json) {
+      return "{\"type\":\"component_update\",\"componentKey\":\"" + key(tag) + "\",\"value\":" + json + "}";
+    }
+
     void update(final String tag, final String json) throws InterruptedException {
-      send("{\"type\":\"component_update\",\"componentKey\":\"" + key(tag) + "\",\"value\":" + json + "}");
+      send(updateMessage(tag, json));
     }
 
     HttpResponse<String> upload(final String key, final String name, final String content) throws Exception {

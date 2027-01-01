@@ -126,6 +126,23 @@
 
         }
 
+        .theme-select {
+            padding: var(--jt-spacing-sm) var(--jt-spacing-md);
+            background: var(--jt-bg-input);
+            color: var(--jt-text-primary);
+            border: 1px solid var(--jt-border-color);
+            border-radius: var(--jt-border-radius-lg);
+            font-family: var(--jt-font-family);
+            font-size: var(--jt-font-size-sm);
+            cursor: pointer;
+        }
+
+        .theme-select:focus-visible {
+            outline: none;
+            border-color: var(--jt-theme-color);
+            box-shadow: 0 0 0 1px var(--jt-theme-color);
+        }
+
         .placeholder-text {
             text-align: center;
             color: var(--jt-text-secondary);
@@ -157,7 +174,8 @@
         getDefaultConfig() {
             return {
                 appearance: {
-                    wideMode: false
+                    wideMode: false,
+                    theme: 'light'
                 }
             };
         }
@@ -187,7 +205,21 @@
             this.saveConfig();
         }
 
+        handleThemeChange(e) {
+            this.config = {
+                ...this.config,
+                appearance: {
+                    ...this.config.appearance,
+                    theme: e.target.value
+                }
+            };
+            this.saveConfig();
+        }
+
         render() {
+            // settings that were saved before the theme setting existed have no theme
+            const currentTheme = this.config.appearance?.theme ?? 'light';
+            const themes = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Use system setting']];
             return html`
             <div class="settings-container">
                 <div class="settings-section">
@@ -209,6 +241,21 @@
                                 >
                                 <span class="toggle-slider"></span>
                             </label>
+                        </div>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <label class="setting-label" for="theme-select">Theme</label>
+                            <div class="setting-description">
+                                Choose light or dark colors, or follow the setting of your device.
+                            </div>
+                        </div>
+                        <div class="setting-control">
+                            <select id="theme-select" class="theme-select" @change="${this.handleThemeChange}">
+                                ${themes.map(([value, name]) => html`
+                                    <option value="${value}" ?selected="${value === currentTheme}">${name}</option>
+                                `)}
+                            </select>
                         </div>
                     </div>
                 </div>

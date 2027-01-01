@@ -200,7 +200,8 @@ public class TextInputComponentE2ETest {
       assertThat(page.getByText("text1 is hi")).isVisible(WAIT_1_SEC_MAX);
       assertThat(page.getByText("text2 is blank")).isVisible(WAIT_1_SEC_MAX);
       assertThat(input1).hasValue("", WAIT_1_SEC_MAX_VALUE);
-      assertThat(input2).hasValue("", WAIT_1_SEC_MAX_VALUE);
+      // the second input did not change in the app, so it is not sent again: the text that is not submitted yet is not lost
+      assertThat(input2).hasValue("hey", WAIT_1_SEC_MAX_VALUE);
     });
   }
 }
