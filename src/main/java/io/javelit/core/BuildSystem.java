@@ -46,7 +46,9 @@ import static io.javelit.core.utils.LangUtils.optional;
 public enum BuildSystem {
   FATJAR_AND_JBANG() {
     private static final Logger LOG = LoggerFactory.getLogger(BuildSystem.class);
-    private static final String BREWPANE_DEP = "com.github.debjitl45:brewpane:";
+    // the names on Maven Central and on JitPack
+    private static final List<String> BREWPANE_DEPS = List.of("io.github.debjitl45:brewpane:",
+                                                              "com.github.debjitl45:brewpane:");
     // apps written for the original project: it has the same classes, so both must not be in the classpath
     private static final String JAVELIT_DEP = "io.javelit:javelit:";
     private static final Method DEPENDENCY_COLLECT_REFLECTION;
@@ -122,7 +124,7 @@ public enum BuildSystem {
         if (dep.startsWith(JAVELIT_DEP)) {
           continue;
         }
-        if (!dep.startsWith(BREWPANE_DEP)) {
+        if (BREWPANE_DEPS.stream().noneMatch(dep::startsWith)) {
           // filter the brewpane dependencies - it's added to help the IDE plugins but it's not necessary, the FATJAR injects itself
           cleanedDependencies.add(dep);
         } else if (VERSION != null) {
@@ -143,7 +145,7 @@ public enum BuildSystem {
           Brewpane version declared in //DEPS is %s
           
           Please download a more recent CLI with:
-            curl -L -o brewpane-all.jar https://jitpack.io/com/github/debjitl45/brewpane/%s/brewpane-%s-all.jar
+            curl -L -o brewpane-all.jar https://repo1.maven.org/maven2/io/github/debjitl45/brewpane/%s/brewpane-%s-all.jar
           
           Or consider downgrading the version declared in //DEPS to %s.
           """.formatted(VERSION, requestedVersion, requestedVersion, requestedVersion, VERSION);
@@ -158,7 +160,8 @@ public enum BuildSystem {
     }
 
     private static @NotNull String extractBrewpaneVersion(final @Nonnull String dep) {
-      String requestedVersion = dep.substring(BREWPANE_DEP.length());
+      // groupId:artifactId:version
+      String requestedVersion = dep.substring(dep.indexOf(':', dep.indexOf(':') + 1) + 1);
       // Remove classifier/type if present (e.g., ":all@fatjar" or ":classifier")
       int colonIndex = requestedVersion.indexOf(':');
       if (colonIndex != -1) {

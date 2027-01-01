@@ -1,6 +1,6 @@
 # Brewpane ☕
 
-[![JitPack](https://jitpack.io/v/debjitl45/brewpane.svg)](https://jitpack.io/#debjitl45/brewpane)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.debjitl45/brewpane)](https://central.sonatype.com/artifact/io.github.debjitl45/brewpane)
 [![Tests](https://github.com/debjitl45/brewpane/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/debjitl45/brewpane/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
@@ -22,37 +22,25 @@ supported by the author of Javelit.
 
 ## Install
 
-Brewpane needs Java 21 or later. It is published with [JitPack](https://jitpack.io/#debjitl45/brewpane).
+Brewpane needs Java 21 or later. It is on [Maven Central](https://central.sonatype.com/artifact/io.github.debjitl45/brewpane),
+so there is no repository to add.
 
 **Maven**
 ```xml
-<repositories>
-  <repository>
-    <id>jitpack.io</id>
-    <url>https://jitpack.io</url>
-  </repository>
-</repositories>
-
-<dependencies>
-  <dependency>
-    <groupId>com.github.debjitl45</groupId>
-    <artifactId>brewpane</artifactId>
-    <version>1.0.1</version>
-  </dependency>
-</dependencies>
+<dependency>
+  <groupId>io.github.debjitl45</groupId>
+  <artifactId>brewpane</artifactId>
+  <version>1.0.2</version>
+</dependency>
 ```
 
 **Gradle**
 ```groovy
-repositories {
-    mavenCentral()
-    maven { url 'https://jitpack.io' }
-}
-
-dependencies {
-    implementation 'com.github.debjitl45:brewpane:1.0.1'
-}
+implementation 'io.github.debjitl45:brewpane:1.0.2'
 ```
+
+**Coming from version 1.0.0 or 1.0.1?** They were published with JitPack, as `com.github.debjitl45`. Change the `groupId` to
+`io.github.debjitl45`, and remove the JitPack repository if nothing else needs it.
 
 Brewpane writes its logs with [SLF4J](https://www.slf4j.org/). To see them, add a logging library to your project, such as
 Logback. Spring Boot already has one.
@@ -133,8 +121,6 @@ public class ShopPage {
 }
 ```
 
-Use version 1.0.1 or later: with 1.0.0, Spring Boot may not start, because of an extra logging library.
-
 The pages of Brewpane are not protected by Spring Security, because they are served on another port. Set
 `.host("127.0.0.1")` on the builder to open them only to this computer.
 
@@ -142,7 +128,7 @@ The pages of Brewpane are not protected by Spring Security, because they are ser
 
 Download the jar that contains everything:
 ```bash
-curl -L -o brewpane-all.jar https://jitpack.io/com/github/debjitl45/brewpane/1.0.1/brewpane-1.0.1-all.jar
+curl -L -o brewpane-all.jar https://repo1.maven.org/maven2/io/github/debjitl45/brewpane/1.0.2/brewpane-1.0.2-all.jar
 ```
 
 Keep `-all.jar` at the end of the name: Brewpane uses it to know that it runs without a project.

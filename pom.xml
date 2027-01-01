@@ -20,10 +20,9 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- JitPack serves the project under this ID: com.github.<GitHub user>:<repository>:<tag> -->
-    <groupId>com.github.debjitl45</groupId>
+    <groupId>io.github.debjitl45</groupId>
     <artifactId>brewpane</artifactId>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <packaging>jar</packaging>
 
     <name>Brewpane</name>
@@ -45,20 +44,15 @@
             <name>Debjit Karmakar</name>
             <url>https://github.com/debjitl45</url>
         </developer>
-        <!-- authors of Javelit, the original project -->
-        <developer>
-            <id>Javelit</id>
-            <name>javelit</name>
-            <email>cdecatheu@hey.com</email>
-            <url>https://github.com/javelit</url>
-        </developer>
-        <developer>
-            <id>cyrilou242</id>
-            <name>Cyril de Catheu</name>
-            <email>cdecatheu@hey.com</email>
-            <url>https://github.com/cyrilou242</url>
-        </developer>
     </developers>
+
+    <contributors>
+        <!-- author of Javelit, the original project. Not involved in Brewpane, see the NOTICE file -->
+        <contributor>
+            <name>Cyril de Catheu</name>
+            <url>https://github.com/cyrilou242</url>
+        </contributor>
+    </contributors>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -67,7 +61,6 @@
         <undertow.version>2.3.24.Final</undertow.version>
         <flexmark.version>0.64.8</flexmark.version>
         <jackson.version>2.20.1</jackson.version>
-        <sonatype.url>https://ossrh-staging-api.central.sonatype.com</sonatype.url>
     </properties>
 
     <scm>
@@ -76,19 +69,6 @@
         <developerConnection>scm:git:${project.scm.url}</developerConnection>
         <tag>HEAD</tag>
     </scm>
-
-    <distributionManagement>
-        <snapshotRepository>
-            <id>ossrh</id>
-            <name>Sonatype Nexus Snapshots</name>
-            <url>${sonatype.url}/content/repositories/snapshots</url>
-        </snapshotRepository>
-        <repository>
-            <id>ossrh</id>
-            <name>Nexus Release Repository</name>
-            <url>${sonatype.url}/service/local/staging/deploy/maven2/</url>
-        </repository>
-    </distributionManagement>
 
     <dependencyManagement>
         <dependencies>
@@ -648,43 +628,6 @@
                 </executions>
             </plugin>
 
-            <!-- make parsedVersion available in maven release-plugin -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <version>3.6.1</version>
-                <executions>
-                    <execution>
-                        <id>parse-versions-for-release</id>
-                        <phase>initialize</phase>
-                        <goals>
-                            <goal>parse-version</goal>
-                        </goals>
-                        <configuration>
-                            <propertyPrefix>parsedVersion</propertyPrefix>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Maven Release Plugin -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-release-plugin</artifactId>
-                <version>3.1.1</version>
-                <configuration>
-                    <autoVersionSubmodules>true</autoVersionSubmodules>
-                    <goals>deploy</goals>
-                    <developmentVersion>
-                        ${parsedVersion.majorVersion}.${parsedVersion.nextMinorVersion}.0-SNAPSHOT
-                    </developmentVersion>
-                    <!-- activating the release profile explicitly -->
-                    <useReleaseProfile>false</useReleaseProfile>
-                    <releaseProfiles>release</releaseProfiles>
-                    <tagNameFormat>javelit-@{project.version}</tagNameFormat>
-                </configuration>
-            </plugin>
-
             <!-- makes project metadata available in other plugin configs -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
@@ -699,19 +642,6 @@
                         </goals>
                     </execution>
                 </executions>
-            </plugin>
-
-            <!-- Nexus Staging Plugin -->
-            <plugin>
-                <groupId>org.sonatype.plugins</groupId>
-                <artifactId>nexus-staging-maven-plugin</artifactId>
-                <version>1.7.0</version>
-                <extensions>true</extensions>
-                <configuration>
-                    <serverId>ossrh</serverId>
-                    <nexusUrl>${sonatype.url}</nexusUrl>
-                    <autoReleaseAfterClose>true</autoReleaseAfterClose>
-                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -818,6 +748,10 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
                         <version>3.2.8</version>
+                        <configuration>
+                            <!-- signs without an installed gpg: reads MAVEN_GPG_KEY and MAVEN_GPG_PASSPHRASE -->
+                            <signer>bc</signer>
+                        </configuration>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -827,6 +761,20 @@
                                 </goals>
                             </execution>
                         </executions>
+                    </plugin>
+
+                    <!-- Upload to Maven Central. The version is public only after a click on "Publish" in
+                    https://central.sonatype.com/publishing/deployments -->
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <deploymentName>${project.artifactId} ${project.version}</deploymentName>
+                            <autoPublish>false</autoPublish>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>
