@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
 import java.nio.charset.StandardCharsets;

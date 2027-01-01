@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.net.URLEncoder;
@@ -107,10 +108,10 @@ public class OEmbedE2ETest {
                    "oEmbed version should be 1.0");
       assertEquals("rich", json.get("type").getAsString(),
                    "oEmbed type should be rich");
-      assertEquals("Javelit", json.get("provider_name").getAsString(),
-                   "Provider name should be Javelit");
-      assertEquals("https://javelit.io", json.get("provider_url").getAsString(),
-                   "Provider URL should be https://javelit.io");
+      assertEquals("Brewpane", json.get("provider_name").getAsString(),
+                   "Provider name should be Brewpane");
+      assertEquals("https://github.com/debjitl45/brewpane", json.get("provider_url").getAsString(),
+                   "Provider URL should be https://github.com/debjitl45/brewpane");
 
       // Verify HTML field contains iframe
       assertTrue(json.has("html"), "oEmbed response should have html field");

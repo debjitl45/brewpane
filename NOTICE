@@ -1,0 +1,21 @@
+Brewpane
+Copyright 2026-2027 Debjit Karmakar
+
+Brewpane is a modified version of Javelit (https://github.com/javelit/javelit):
+Copyright 2025 Cyril de Catheu (cdecatheu@hey.com)
+
+Both are licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+Brewpane is a separate project. It is not made, reviewed or supported by the
+author of Javelit.
+
+Changes made in Brewpane:
+- New: multi-select, progress bar, metric tile, form from a Java record,
+  fragments, and a dark mode switch in the settings.
+- Changed: the page is updated by comparing components by key.
+- Fixed: several bugs. The Git history describes each of them.
+- Renamed: the name and the Maven ID. The Java packages are still "io.javelit".
+
+Each file of Javelit that was modified says so below its licence header, or at
+its top. All the changes, line by line:
+https://github.com/debjitl45/brewpane/compare/50f38f1...main

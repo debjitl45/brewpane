@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
 import java.io.IOException;
@@ -730,11 +731,11 @@ public final class Server implements StateManager.RenderServer {
 
       // Build oEmbed JSON response
       final Map<String, String> oembed = new LinkedHashMap<>();
-      oembed.put("title", "Javelit");
+      oembed.put("title", "Brewpane");
       oembed.put("version", "1.0");
       oembed.put("type", "rich");
-      oembed.put("provider_name", "Javelit");
-      oembed.put("provider_url", "https://javelit.io");
+      oembed.put("provider_name", "Brewpane");
+      oembed.put("provider_url", "https://github.com/debjitl45/brewpane");
       oembed.put("html", iframeHtml(url, 600));
 
       exchange.setStatusCode(StatusCodes.OK);

@@ -16,17 +16,19 @@
     limitations under the License.
 
 -->
+<!-- Modified for Brewpane by Debjit Karmakar. See the NOTICE file. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.javelit</groupId>
-    <artifactId>javelit</artifactId>
-    <version>0.90.0-SNAPSHOT</version>
+    <!-- JitPack serves the project under this ID: com.github.<GitHub user>:<repository>:<tag> -->
+    <groupId>com.github.debjitl45</groupId>
+    <artifactId>brewpane</artifactId>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>Javelit</name>
-    <description>The fastest way to build data apps in Java.</description>
-    <url>https://github.com/javelit/javelit</url>
+    <name>Brewpane</name>
+    <description>Build data apps and web pages in plain Java. A fork of Javelit.</description>
+    <url>https://github.com/debjitl45/brewpane</url>
     <inceptionYear>2025</inceptionYear>
 
     <licenses>
@@ -38,6 +40,12 @@
     </licenses>
 
     <developers>
+        <developer>
+            <id>debjitl45</id>
+            <name>Debjit Karmakar</name>
+            <url>https://github.com/debjitl45</url>
+        </developer>
+        <!-- authors of Javelit, the original project -->
         <developer>
             <id>Javelit</id>
             <name>javelit</name>
@@ -63,7 +71,7 @@
     </properties>
 
     <scm>
-        <url>https://github.com/javelit/javelit.git</url>
+        <url>https://github.com/debjitl45/brewpane.git</url>
         <connection>scm:git:${project.scm.url}</connection>
         <developerConnection>scm:git:${project.scm.url}</developerConnection>
         <tag>HEAD</tag>
@@ -409,6 +417,20 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- the licence must be given to everyone who receives the jar -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.openrewrite.maven</groupId>
@@ -579,6 +601,8 @@
                                 <exclude>**/README</exclude>
                                 <exclude>**/README.md</exclude>
                                 <exclude>**/LICENSE</exclude>
+                                <exclude>NOTICE</exclude>
+                                <exclude>jitpack.yml</exclude>
                                 <exclude>**/*.json</exclude>
                                 <exclude>**/*.properties</exclude>
                                 <exclude>.mvn/**</exclude>

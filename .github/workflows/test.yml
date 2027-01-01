@@ -1,3 +1,4 @@
+# Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 name: Tests
 on:
   push:

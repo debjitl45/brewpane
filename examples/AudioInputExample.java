@@ -1,6 +1,8 @@
 
 /// usr/bin/env jbang "$0" "$@" ; exit $?
-//DEPS io.javelit:javelit:0.89.0
+//REPOS mavencentral,jitpack
+//DEPS com.github.debjitl45:brewpane:1.0.0
+// Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 
 import io.javelit.core.Jt;
 

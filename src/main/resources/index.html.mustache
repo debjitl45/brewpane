@@ -13,15 +13,16 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 }}
+{{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Javelit App</title>
+    <title>Brewpane App</title>
     <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
     <link rel="preload" as="style" href="{{ MATERIAL_SYMBOLS_CDN }}">
     <link rel="stylesheet" href="{{ MATERIAL_SYMBOLS_CDN }}">
     <link rel="alternate" type="application/json+oembed" href="/_/oembed?url={{ENCODED_CURRENT_URL}}&format=json"
-    title="Javelit App">
+    title="Brewpane App">
     {{> design_system.html.mustache }}
     <script>
         // Theme chosen in the settings: light (default), dark, or system to follow the browser and the operating system.
@@ -413,10 +414,10 @@
 {{! Connection Error Modal }}
 <jt-connection-error-modal id="connection-modal" prevent-close>
     <span slot="title">Connection Error</span>
-    <p>Unable to connect to the Javelit server.</p>
+    <p>Unable to connect to the Brewpane server.</p>
     {{#DEV_MODE }}
-        <p>If you accidentally stopped Javelit, just restart it in your terminal:</p>
-        <jt-internal-code body="javelit run YourApp.java" language="bash"></jt-internal-code>
+        <p>If you accidentally stopped Brewpane, just restart it in your terminal:</p>
+        <jt-internal-code body="java -jar brewpane-all.jar run YourApp.java" language="bash"></jt-internal-code>
     {{/DEV_MODE}}
     {{^DEV_MODE }}
         <p>Retrying in a few seconds...</p>
@@ -451,7 +452,8 @@
                 <img src="https://railway.com/button.svg" alt="Deploy on Railway">
             </a>
             <details style="font-size: var(--jt-font-size-sm)">
-                <summary><i>Deploying with Railway supports the Javelit project!</i></summary>
+                <summary><i>This template runs the original Javelit, not Brewpane</i></summary>
+                <i>Features that only exist in Brewpane do not work there.</i><br>
                 <i>The interactive examples in the documentation are hosted on Railway. <br>Deploying your Javelit apps
                     with this Railway template sends 25% of your spend back to Javelit to help fund the hosting.</i>
             </details>
@@ -466,8 +468,8 @@
 </jt-connection-error-modal>
 
 {{! Attribution }}
-<a href="https://github.com/javelit/javelit" class="javelit-attribution" target="_blank" rel="noopener">&hearts; Built
-    with Javelit &hearts;</a>
+<a href="https://github.com/debjitl45/brewpane" class="javelit-attribution" target="_blank" rel="noopener">&hearts; Built
+    with Brewpane &hearts;</a>
 
 <script>
     const app = document.getElementById('app');
@@ -518,7 +520,7 @@
                 .replace(/\?$/, '');   // Remove trailing ?
 
         footer.innerHTML = `
-            <span>Built with <a href="https://javelit.io" target="_blank"><span class="link-text">Javelit</span></a></span>
+            <span>Built with <a href="https://github.com/debjitl45/brewpane" target="_blank"><span class="link-text">Brewpane</span></a></span>
             <a href="${fullscreenUrl}" target="_blank">
                 <span class="link-text">Fullscreen</span>
                 <span class="material-symbols-rounded">open_in_new</span>

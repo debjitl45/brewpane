@@ -31,6 +31,15 @@ This section may lack crucial details. Don't hesitate to reach out on the [forum
 ```
 
 
+## Release a new version
+JitPack builds the jar from a Git tag. Nothing has to be uploaded.
+1. Change the version in `pom.xml`, `README.md`, and in the `//DEPS` lines of `examples` and `snippetFiles`.
+2. Merge the change in `main`, and wait for the tests to pass.
+3. Create a GitHub release. Its tag must be exactly the version in `pom.xml`, for example `1.0.0` and not `v1.0.0`.
+4. Open https://jitpack.io/#debjitl45/brewpane and click *Get it* next to the version. The first build takes a few minutes.
+
+Never move a tag that was released: JitPack does not build the same version again.
+
 ## Working on examples:
 - Make sure you have the Jbang plugin installed in your IDE
 - Mark the examples directory as sources to get IDE completion and highlighting

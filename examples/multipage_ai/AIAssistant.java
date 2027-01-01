@@ -1,8 +1,10 @@
 /// usr/bin/env jbang "$0" "$@" ; exit $?
 
-//DEPS io.javelit:javelit:0.89.0
+//REPOS mavencentral,jitpack
+//DEPS com.github.debjitl45:brewpane:1.0.0
 //DEPS dev.langchain4j:langchain4j:0.36.2
 //DEPS dev.langchain4j:langchain4j-ollama:0.36.2
+// Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 
 import java.net.HttpURLConnection;
 import java.net.URL;

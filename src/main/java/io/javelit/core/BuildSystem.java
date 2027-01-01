@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
 import java.io.File;
@@ -45,6 +46,8 @@ import static io.javelit.core.utils.LangUtils.optional;
 public enum BuildSystem {
   FATJAR_AND_JBANG() {
     private static final Logger LOG = LoggerFactory.getLogger(BuildSystem.class);
+    private static final String BREWPANE_DEP = "com.github.debjitl45:brewpane:";
+    // apps written for the original project: it has the same classes, so both must not be in the classpath
     private static final String JAVELIT_DEP = "io.javelit:javelit:";
     private static final Method DEPENDENCY_COLLECT_REFLECTION;
 
@@ -116,12 +119,15 @@ public enum BuildSystem {
     private @NotNull List<String> cleanedDependencies(List<String> dependencies) {
       final List<String> cleanedDependencies = new ArrayList<>(dependencies.size());
       for (final String dep : dependencies) {
-        if (!dep.startsWith(JAVELIT_DEP)) {
-          // filter the javelit dependencies - it's added to help the IDE plugins but it's not necessary, the FATJAR injects itself
+        if (dep.startsWith(JAVELIT_DEP)) {
+          continue;
+        }
+        if (!dep.startsWith(BREWPANE_DEP)) {
+          // filter the brewpane dependencies - it's added to help the IDE plugins but it's not necessary, the FATJAR injects itself
           cleanedDependencies.add(dep);
         } else if (VERSION != null) {
           // if running in CLI, ensure the CLI version is greater than the
-          final String requestedVersion = extractJavelitVersion(dep);
+          final String requestedVersion = extractBrewpaneVersion(dep);
           if (isVersionGreater(requestedVersion, VERSION)) {
             throw new CompilationException(versionMismatchText(requestedVersion));
           }
@@ -132,20 +138,15 @@ public enum BuildSystem {
 
     private @NotNull String versionMismatchText(String requestedVersion) {
       return """
-          Incompatible Javelit versions: the version of the CLI is smaller than the version declared in //DEPS.
-          Javelit version of the CLI is %s
-          Javelit version declared in //DEPS is %s
+          Incompatible Brewpane versions: the version of the CLI is smaller than the version declared in //DEPS.
+          Brewpane version of the CLI is %s
+          Brewpane version declared in //DEPS is %s
           
-          Please upgrade the CLI with:
-            jbang app install --fresh --force javelit@javelit
-          or install a specific version with:
-            jbang app install --force io.javelit:javelit:%s:all@fatjar
-          
-          If you are not using jbang to install the CLI, download a more recent Jar with
-            curl -L -o javelit.jar https://repo1.maven.org/maven2/io/javelit/javelit/%s/javelit-%s-all.jar
+          Please download a more recent CLI with:
+            curl -L -o brewpane-all.jar https://jitpack.io/com/github/debjitl45/brewpane/%s/brewpane-%s-all.jar
           
           Or consider downgrading the version declared in //DEPS to %s.
-          """.formatted(VERSION, requestedVersion, requestedVersion, requestedVersion, requestedVersion, VERSION);
+          """.formatted(VERSION, requestedVersion, requestedVersion, requestedVersion, VERSION);
     }
 
     private static List<String> getDependenciesFrom(final Source mainSource) {
@@ -156,8 +157,8 @@ public enum BuildSystem {
       }
     }
 
-    private static @NotNull String extractJavelitVersion(final @Nonnull String dep) {
-      String requestedVersion = dep.substring(JAVELIT_DEP.length());
+    private static @NotNull String extractBrewpaneVersion(final @Nonnull String dep) {
+      String requestedVersion = dep.substring(BREWPANE_DEP.length());
       // Remove classifier/type if present (e.g., ":all@fatjar" or ":classifier")
       int colonIndex = requestedVersion.indexOf(':');
       if (colonIndex != -1) {
