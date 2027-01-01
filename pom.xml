@@ -23,7 +23,7 @@
     <!-- JitPack serves the project under this ID: com.github.<GitHub user>:<repository>:<tag> -->
     <groupId>com.github.debjitl45</groupId>
     <artifactId>brewpane</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
 
     <name>Brewpane</name>
@@ -305,6 +305,18 @@
         <dependency>
             <groupId>dev.jbang</groupId>
             <artifactId>jbang-cli</artifactId>
+            <!-- A library must not choose the logging library of the app: Spring Boot does not start if it finds another one
+            before its own. commons-logging has the same classes as jcl-over-slf4j. See LoggingLibrariesTest. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-nop</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- need to add this one which is runtimeOnly in jbang https://github.com/jbangdev/jbang/blob/d69682ca032fc7784ef42f3918802ddad8ab6150/build.gradle#L145 -->
         <dependency>
@@ -381,6 +393,11 @@
                 <exclusion>
                     <groupId>com.github.jknack</groupId>
                     <artifactId>handlebars</artifactId>
+                </exclusion>
+                <!-- see jbang-cli -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-simple</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

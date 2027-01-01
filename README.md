@@ -37,7 +37,7 @@ Brewpane needs Java 21 or later. It is published with [JitPack](https://jitpack.
   <dependency>
     <groupId>com.github.debjitl45</groupId>
     <artifactId>brewpane</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
   </dependency>
 </dependencies>
 ```
@@ -50,9 +50,12 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.debjitl45:brewpane:1.0.0'
+    implementation 'com.github.debjitl45:brewpane:1.0.1'
 }
 ```
+
+Brewpane writes its logs with [SLF4J](https://www.slf4j.org/). To see them, add a logging library to your project, such as
+Logback. Spring Boot already has one.
 
 The browser needs access to the internet: the pages load a few files, such as [Lit](https://lit.dev/) and the icons, from
 public servers.
@@ -130,10 +133,7 @@ public class ShopPage {
 }
 ```
 
-> [!IMPORTANT]
-> With version 1.0.0, put the Brewpane dependency **after** the Spring Boot ones in your `pom.xml`. If it comes first,
-> Spring Boot finds another logging library before its own, and stops with the error
-> `LoggerFactory is not a Logback LoggerContext`.
+Use version 1.0.1 or later: with 1.0.0, Spring Boot may not start, because of an extra logging library.
 
 The pages of Brewpane are not protected by Spring Security, because they are served on another port. Set
 `.host("127.0.0.1")` on the builder to open them only to this computer.
@@ -142,7 +142,7 @@ The pages of Brewpane are not protected by Spring Security, because they are ser
 
 Download the jar that contains everything:
 ```bash
-curl -L -o brewpane-all.jar https://jitpack.io/com/github/debjitl45/brewpane/1.0.0/brewpane-1.0.0-all.jar
+curl -L -o brewpane-all.jar https://jitpack.io/com/github/debjitl45/brewpane/1.0.1/brewpane-1.0.1-all.jar
 ```
 
 Keep `-all.jar` at the end of the name: Brewpane uses it to know that it runs without a project.

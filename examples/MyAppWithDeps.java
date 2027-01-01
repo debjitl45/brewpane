@@ -1,6 +1,6 @@
 /// usr/bin/env jbang "$0" "$@" ; exit $?
 //REPOS mavencentral,jitpack
-//DEPS com.github.debjitl45:brewpane:1.0.0
+//DEPS com.github.debjitl45:brewpane:1.0.1
 //DEPS org.apache.commons:commons-lang3:3.13.0
 //DEPS com.google.guava:guava:32.1.3-jre
 // Modified for Brewpane by Debjit Karmakar. See the NOTICE file.

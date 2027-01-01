@@ -9,12 +9,12 @@ public class HelloWorld {
                 + "Build your next data app, back-office, internal tool, or demo with Brewpane!").use();
     Jt.markdown("""
                     ## Want to learn more?
-                    - Check out [Brewpane on GitHub](https://github.com/debjitl45/brewpane)
-                    - Jump into the [documentation of Javelit](https://docs.javelit.io): Brewpane is a fork of it, and the basics are the same
+                    - Read [how Brewpane works](https://github.com/debjitl45/brewpane#how-it-works)
+                    - Look at the [examples](https://github.com/debjitl45/brewpane/tree/main/examples)
                     
                     ## Start building
-                    - Create [your first app](https://docs.javelit.io/get-started/tutorials/create-an-app)!
-                    - Create [a multipage app](https://docs.javelit.io/get-started/tutorials/create-a-multipage-app)!
+                    - Create [your first app](https://github.com/debjitl45/brewpane#your-first-app)!
+                    - Create [a multipage app](https://github.com/debjitl45/brewpane/tree/main/examples/multipage)!
                     
                     ## Start tinkering directly in this app! 
                     A file `HelloWorld.java` was just created with the content of this app.   
