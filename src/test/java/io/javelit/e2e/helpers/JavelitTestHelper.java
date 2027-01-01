@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.helpers;
 
 import java.io.IOException;
@@ -132,7 +133,8 @@ public final class JavelitTestHelper {
    * @param port The port to check
    */
   public static void waitForServerReady(int port) {
-    int maxAttempts = 60;
+    // the files of a remote app are downloaded before the server starts
+    int maxAttempts = 600;
     for (int i = 0; i < maxAttempts; i++) {
       try {
         // Try to connect to the server
