@@ -32,13 +32,22 @@ This section may lack crucial details. Don't hesitate to reach out on the [forum
 
 
 ## Release a new version
-JitPack builds the jar from a Git tag. Nothing has to be uploaded.
 1. Change the version in `pom.xml`, `README.md`, and in the `//DEPS` lines of `examples` and `snippetFiles`.
 2. Merge the change in `main`, and wait for the tests to pass.
-3. Create a GitHub release. Its tag must be exactly the version in `pom.xml`, for example `1.0.0` and not `v1.0.0`.
-4. Open https://jitpack.io/#debjitl45/brewpane and click *Get it* next to the version. The first build takes a few minutes.
+3. On GitHub, open *Actions* > *Publish to Maven Central* > *Run workflow*. It builds `main`, signs the files, and uploads them.
+   Nothing is public yet.
+4. Open https://central.sonatype.com/publishing/deployments, check the files, and click *Publish*. They are public after some minutes.
+   A published version can never be changed or deleted: a fix needs a new version.
+5. Create a GitHub release on the same commit. Its tag must be exactly the version in `pom.xml`, for example `1.0.2` and not `v1.0.2`.
+   Never move the tag.
 
-Never move a tag that was released: JitPack does not build the same version again.
+The workflow needs these secrets in the settings of the repository:
+
+| Secret | What it is |
+|---|---|
+| `CENTRAL_USERNAME`, `CENTRAL_PASSWORD` | the user token from https://central.sonatype.com/usertoken |
+| `MAVEN_GPG_PRIVATE_KEY` | the private key that signs the files: `gpg --armor --export-secret-keys` |
+| `MAVEN_GPG_PASSPHRASE` | the passphrase of this key |
 
 ## Working on examples:
 - Make sure you have the Jbang plugin installed in your IDE

@@ -41,6 +41,7 @@ public class BuildSystemTest {
     final String onlyTheCli = BuildSystem.FATJAR_AND_JBANG.obtainClasspath(app);
 
     Files.writeString(app, """
+        //DEPS io.github.debjitl45:brewpane:1.0.2
         //DEPS com.github.debjitl45:brewpane:1.0.0
         //DEPS io.javelit:javelit:0.89.0
         public class App { public static void main(String[] args) { } }

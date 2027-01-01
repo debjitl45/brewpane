@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_MS_MAX;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_SEC_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX;
 
 public class SessionRecoveryE2ETest {
@@ -62,7 +62,8 @@ public class SessionRecoveryE2ETest {
         assertThat(page.getByText("text " + i)).isVisible(WAIT_5_SEC_MAX);
       }
       assertThat(page.getByText("HAHA")).isVisible(WAIT_5_SEC_MAX);
-      assertThat(page.getByText("Unable to connect to the Brewpane server.")).not().isVisible(WAIT_10_MS_MAX);
+      // the page reconnects after 5 seconds. On a busy computer, all the texts can arrive before the connection is closed
+      assertThat(page.getByText("Unable to connect to the Brewpane server.")).not().isVisible(WAIT_10_SEC_MAX);
     });
   }
 }

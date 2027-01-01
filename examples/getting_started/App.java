@@ -1,7 +1,6 @@
 /// usr/bin/env jbang "$0" "$@" ; exit $?
 
-//REPOS mavencentral,jitpack
-//DEPS com.github.debjitl45:brewpane:1.0.1
+//DEPS io.github.debjitl45:brewpane:1.0.2
 //DEPS tech.tablesaw:tablesaw-core:0.44.4
 // Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 
