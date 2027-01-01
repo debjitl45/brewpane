@@ -20,6 +20,7 @@ import java.lang.reflect.Method;
 import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.function.Consumer;
 
 import com.microsoft.playwright.Browser;
@@ -82,8 +83,13 @@ public final class PlaywrightUtils {
 
   // set this to true in dev to remove HEADLESS browser and add traces
   private static final boolean DEBUG = false;
-  public static final BrowserType.LaunchOptions HEADLESS = new BrowserType.LaunchOptions().setHeadless(!DEBUG);
-  public static final BrowserType.LaunchOptions NOT_HEADLESS = new BrowserType.LaunchOptions().setHeadless(false);
+  // The browser plays a sound of its own as the microphone: the tests do not need a real one, and do not record anybody.
+  private static final List<String> FAKE_MICROPHONE = List.of("--use-fake-device-for-media-stream",
+                                                              "--use-fake-ui-for-media-stream");
+  public static final BrowserType.LaunchOptions HEADLESS = new BrowserType.LaunchOptions().setHeadless(!DEBUG)
+                                                                                          .setArgs(FAKE_MICROPHONE);
+  public static final BrowserType.LaunchOptions NOT_HEADLESS = new BrowserType.LaunchOptions().setHeadless(false)
+                                                                                              .setArgs(FAKE_MICROPHONE);
 
   public static void runInBrowser(final @Nonnull TestInfo testInfo,
                                   final @Nonnull Path appFile,
