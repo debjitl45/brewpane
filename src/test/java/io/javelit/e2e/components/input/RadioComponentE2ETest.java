@@ -13,12 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.components.input;
 
 import java.util.List;
 
 import com.microsoft.playwright.Page;
 import io.javelit.core.Jt;
+import io.javelit.core.JtContainer;
 import io.javelit.core.JtRunnable;
 import io.javelit.e2e.helpers.PlaywrightUtils;
 import org.junit.jupiter.api.Test;
@@ -190,6 +192,51 @@ public class RadioComponentE2ETest {
       page.locator("jt-radio .radio-option:nth-child(2) .radio-visual").click(WAIT_1_SEC_MAX_CLICK);
       // Verify selection changed to Pro
       assertThat(page.getByText("Plan: Pro")).isVisible(WAIT_1_SEC_MAX);
+    });
+  }
+
+  @Test
+  void testChoiceIsKeptWhenTheRadioIsRedrawn(TestInfo testInfo) {
+    JtRunnable app = () -> {
+      boolean moved = Jt.button("Move it below").use();
+      if (moved) {
+        Jt.text("The component is below").use();
+      }
+      JtContainer above = Jt.container().key("above").use();
+      JtContainer below = Jt.container().key("below").use();
+      String size = Jt.radio("Size", List.of("Small", "Medium", "Large")).use(moved ? below : above);
+      Jt.text("Selected: " + size).use();
+    };
+
+    // Choose the last option
+    // Move the component: it is drawn again
+    // The option is still chosen, in the app and in the page
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      page.locator("jt-radio .radio-option:nth-child(3) .radio-visual").click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.getByText("Selected: Large")).isVisible(WAIT_1_SEC_MAX);
+
+      page.getByText("Move it below").click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.getByText("The component is below")).isVisible(WAIT_1_SEC_MAX);
+
+      assertThat(page.getByText("Selected: Large")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.locator("jt-radio input").nth(2)).isChecked();
+    });
+  }
+
+  @Test
+  void testChoiceWithTheKeyboard(TestInfo testInfo) {
+    JtRunnable app = () -> {
+      String size = Jt.radio("Size", List.of("Small", "Medium", "Large")).use();
+      Jt.text("Selected: " + size).use();
+    };
+
+    // Press the down arrow twice: the radio must keep the focus after the first one
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      page.locator("jt-radio input").first().focus();
+      page.keyboard().press("ArrowDown");
+      assertThat(page.getByText("Selected: Medium")).isVisible(WAIT_1_SEC_MAX);
+      page.keyboard().press("ArrowDown");
+      assertThat(page.getByText("Selected: Large")).isVisible(WAIT_1_SEC_MAX);
     });
   }
 }

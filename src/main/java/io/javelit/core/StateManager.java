@@ -337,6 +337,10 @@ final class StateManager {
     }
     // handle normal case
     final Object convertedValue = component.convert(updatedValue);
+    if (component.pageShowsValueOfUser()) {
+      // the last run is compared to the next run to find what to draw again
+      component.setCurrentValue(convertedValue);
+    }
     if (Objects.equals(convertedValue, updatedValue)) {
       session.updateComponentsState(componentKey, convertedValue);
     } else if (Objects.equals(convertedValue, session.getComponentState(componentKey))) {

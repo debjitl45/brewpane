@@ -13,12 +13,16 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 }}
+{{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
 <jt-selectbox
         label="{{ label }}"
         options-json="{{ optionsJson }}"
-    {{#index}}
-        index="{{ index }}"
-    {{/index}}
+    {{#getCurrentIndex}}
+        index="{{ getCurrentIndex }}"
+    {{/getCurrentIndex}}
+    {{#getNewOption}}
+        new-option="{{ getNewOption }}"
+    {{/getNewOption}}
     {{#placeholder}}
         placeholder="{{ placeholder }}"
     {{/placeholder}}

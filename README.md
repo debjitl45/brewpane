@@ -26,6 +26,9 @@ describe them.
 
 Brewpane needs Java 21 or later. It is published with [JitPack](https://jitpack.io/#debjitl45/brewpane).
 
+The browser needs access to the internet: the pages load a few files, such as [Lit](https://lit.dev/) and the icons, from
+public servers.
+
 **Maven**
 ```xml
 <repositories>

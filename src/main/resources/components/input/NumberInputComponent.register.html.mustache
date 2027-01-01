@@ -14,7 +14,6 @@
     limitations under the License.
 }}
 {{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
-<script src="{{ SPRINTF_DEPENDENCY }}"></script>
 <script type="module">
     import {LitElement, html, css, unsafeHTML} from '{{ LIT_DEPENDENCY }}';
 
@@ -228,6 +227,12 @@
         connectedCallback() {
             super.connectedCallback();
             this.initialValue = this.value || '';
+            if (this.format) {
+                // the number is shown without the format until the library is here. Do not replace what the user is typing
+                window.javelit.loadLibrary('{{ SPRINTF_DEPENDENCY }}')
+                    .then(() => this.isFocused || this.requestUpdate())
+                    .catch((error) => console.warn(error));
+            }
         }
 
         updated(changedProperties) {

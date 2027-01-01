@@ -13,6 +13,7 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 }}
+{{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
 <script type="module">
     import {LitElement, html, css, unsafeHTML} from '{{ LIT_DEPENDENCY }}';
 
@@ -204,6 +205,7 @@
             label: {type: String},
             optionsJson: {type: String, attribute: 'options-json'},
             index: {type: Number},
+            newOption: {type: String, attribute: 'new-option'},
             placeholder: {type: String},
             help: {type: String},
             disabled: {type: Boolean},
@@ -325,6 +327,16 @@
             window.javelit.sendComponentUpdate(this.componentKey, index);
         }
 
+        handleNewOption() {
+            const typed = this.searchValue.trim();
+            // the server does the same: it uses the option that exists, if there is one
+            const existing = this.options.findIndex(option => option.toLowerCase() === typed.toLowerCase());
+            this.selectedIndex = existing === -1 ? null : existing;
+            this.newOption = typed;
+            this.closeDropdown();
+            window.javelit.sendComponentUpdate(this.componentKey, typed);
+        }
+
         handleSearchInput(e) {
             this.searchValue = e.target.value;
             this.requestUpdate();
@@ -332,10 +344,7 @@
 
         handleSearchKeydown(e) {
             if (e.key === 'Enter' && this.acceptNewOptions && this.searchValue.trim()) {
-                // Capture value before closing dropdown
-                const valueToSend = this.searchValue.trim();
-                this.closeDropdown();
-                window.javelit.sendComponentUpdate(this.componentKey, valueToSend);
+                this.handleNewOption();
                 e.preventDefault();
             } else if (e.key === 'Escape') {
                 this.closeDropdown();
@@ -357,6 +366,8 @@
 
         render() {
             const selectedText = this.getSelectedOptionText();
+            // typed by a user: never use it as HTML
+            const newOption = selectedText === null ? this.newOption : null;
             const placeholderText = this.getPlaceholderText();
             const isDisabled = this.disabled || (!this.options.length && !this.acceptNewOptions);
             const filteredOptions = this.getFilteredOptions();
@@ -391,8 +402,8 @@
                                     @click="${e => e.stopPropagation()}"
                                 >
                             ` : html`
-                                <div class="selectbox-value ${selectedText ? '' : 'placeholder'}">
-                                    ${selectedText ? html`<div class="markdown-content">${unsafeHTML(selectedText)}</div>` : placeholderText}
+                                <div class="selectbox-value ${selectedText || newOption ? '' : 'placeholder'}">
+                                    ${selectedText ? html`<div class="markdown-content">${unsafeHTML(selectedText)}</div>` : newOption || placeholderText}
                                 </div>
                             `}
                             <div class="selectbox-arrow">▼</div>
@@ -408,11 +419,7 @@
                                 `)}
                                 ${showAddOption ? html`
                                     <div class="selectbox-option add-option"
-                                         @click="${() => {
-                const valueToSend = this.searchValue.trim();
-                this.closeDropdown();
-                window.javelit.sendComponentUpdate(this.componentKey, valueToSend);
-            }}">
+                                         @click="${this.handleNewOption}">
                                         Add: "${this.searchValue}"
                                     </div>
                                 ` : ''}

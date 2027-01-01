@@ -13,14 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.components.media;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
+import com.microsoft.playwright.options.WaitUntilState;
 import io.javelit.core.Jt;
 import io.javelit.core.JtRunnable;
 import io.javelit.e2e.helpers.PlaywrightUtils;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,8 +36,48 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_MS_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_CLICK;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_HIDDEN;
 
 public class AudioInputComponentE2ETest {
+
+  /**
+   * The library that records comes from the internet: it can arrive after the click on the button.
+   */
+  @Test
+  void testRecordingWhenTheLibraryIsLate(final TestInfo testInfo) {
+    final JtRunnable app = () -> Jt.audioInput("Say something").use();
+
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      final AtomicReference<Route> library = new AtomicReference<>();
+      page.route("**/RecordRTC*.js", library::set);
+      // the page is not complete without the library: do not wait for that
+      page.reload(new Page.ReloadOptions().setWaitUntil(WaitUntilState.COMMIT));
+      page.waitForCondition(() -> library.get() != null);
+      page.locator("jt-audio-input .record-button").click(WAIT_1_SEC_MAX_CLICK);
+
+      library.get().resume();
+      assertThat(page.locator("jt-audio-input .stop-button")).isVisible(WAIT_1_SEC_MAX);
+    });
+  }
+
+  @Test
+  void testRecordingAfterTheLibraryCouldNotBeLoaded(final TestInfo testInfo) {
+    final JtRunnable app = () -> Jt.audioInput("Say something").use();
+
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      page.route("**/RecordRTC*.js", Route::abort);
+      page.reload();
+      final Locator recordButton = page.locator("jt-audio-input .record-button");
+      recordButton.click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.getByText("The recorder could not be loaded")).isVisible(WAIT_1_SEC_MAX);
+
+      // the internet connection is back
+      page.unroute("**/RecordRTC*.js");
+      recordButton.click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.locator("jt-audio-input .stop-button")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("The recorder could not be loaded")).isHidden(WAIT_1_SEC_MAX_HIDDEN);
+    });
+  }
 
   @ParameterizedTest
   @ValueSource(booleans = {false, true})

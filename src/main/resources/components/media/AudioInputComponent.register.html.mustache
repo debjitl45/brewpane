@@ -13,9 +13,13 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 }}
-<script src="https://cdn.jsdelivr.net/npm/recordrtc@latest/RecordRTC.min.js"></script>
+{{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
 <script type="module">
     import {LitElement, html, css, unsafeHTML} from '{{ LIT_DEPENDENCY }}';
+
+    const loadRecorder = () => window.javelit.loadLibrary('https://cdn.jsdelivr.net/npm/recordrtc@5.6.2/RecordRTC.min.js');
+    // do not wait for the first click. If this fails, the click tries again and shows the error
+    loadRecorder().catch(() => {});
 
     class JtAudioInput extends LitElement {
         static styles = css`
@@ -226,6 +230,7 @@
             this.uploadError = null;
 
             // Audio recording state
+            this.isStarting = false;
             this.stream = null;
             this.recordingStartTime = 0;
             this.timerInterval = null;
@@ -319,10 +324,21 @@
         }
 
         async startRecording() {
-            if (this.disabled || this.isRecording) return;
+            if (this.disabled || this.isRecording || this.isStarting) return;
+            this.isStarting = true;
+            this.uploadError = null;
 
             // Clean up previous recording resources
             this.cleanup();
+
+            try {
+                await loadRecorder();
+            } catch (error) {
+                console.error(error);
+                this.uploadError = 'The recorder could not be loaded. Check your internet connection and try again.';
+                this.isStarting = false;
+                return;
+            }
 
             try {
                 // Request microphone permission
@@ -370,6 +386,8 @@
                 console.error('Error starting recording:', error);
                 this.uploadError = `Failed to access microphone: ${error.message}`;
                 this.cleanup();
+            } finally {
+                this.isStarting = false;
             }
         }
 

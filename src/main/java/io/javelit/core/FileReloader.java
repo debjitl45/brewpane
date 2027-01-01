@@ -13,17 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -32,12 +34,14 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
+import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
-import com.google.common.collect.Lists;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.util.JavacTask;
 import jakarta.annotation.Nonnull;
@@ -51,9 +55,6 @@ import static com.google.common.base.Preconditions.checkArgument;
 // requires a JDK
 class FileReloader extends Reloader {
   private static final Logger LOG = LoggerFactory.getLogger(FileReloader.class);
-  protected static final Path COMPILATION_TARGET_DIR = Paths.get("target/javelit/classes")
-                                                            .toAbsolutePath();
-
   private final JavaCompiler compiler;
   private final @Nonnull Path javaFile;
   private final String providedClasspath;
@@ -84,12 +85,12 @@ class FileReloader extends Reloader {
   @Override
   AppEntrypoint reload() {
     final String currentClasspath = buildClasspath(providedClasspath, javaFile);
-    final @Nonnull List<JavaFileObject> classFiles = compileJavaFile(this.javaFile, currentClasspath);
-    final @Nullable JavaFileObject mainClassFile = classFiles.stream()
-                                                             // inner classes may appear before the main class in the list
-                                                             .filter(e -> !e.getName().contains("$"))
-                                                             .findFirst()
-                                                             .orElse(null);
+    final @Nonnull List<CompiledClass> classFiles = compileJavaFile(this.javaFile, currentClasspath);
+    final @Nullable CompiledClass mainClassFile = classFiles.stream()
+                                                            // inner classes may appear before the main class in the list
+                                                            .filter(e -> !e.className.contains("$"))
+                                                            .findFirst()
+                                                            .orElse(null);
     if (mainClassFile == null) {
       throw new CompilationException(
           "Could not determine class name in file %s. File is empty, invalid or there are only inner classes?".formatted(
@@ -116,13 +117,13 @@ class FileReloader extends Reloader {
     }
 
     try {
-      final List<List<JavaFileObject>> groupedClassFiles = getGroupedClassFiles(classFiles);
+      final List<List<CompiledClass>> groupedClassFiles = getGroupedClassFiles(classFiles);
       boolean cacheMiss = groupedClassFiles.size() != appClassloaders.size();
       HierarchicalClassLoader hierarchicalClassLoader = null;
       for (int i = 0; i < groupedClassFiles.size(); i++) {
-        final List<JavaFileObject> classFilesGroup = groupedClassFiles.get(i);
-        final List<String> classNames = classFilesGroup.stream().map(FileReloader::classNameFor).toList();
-        final List<byte[]> classesBytes = classFilesGroup.stream().map(FileReloader::loadClassBytes).toList();
+        final List<CompiledClass> classFilesGroup = groupedClassFiles.get(i);
+        final List<String> classNames = classFilesGroup.stream().map(e -> e.className).toList();
+        final List<byte[]> classesBytes = classFilesGroup.stream().map(e -> e.bytes.toByteArray()).toList();
         if (!cacheMiss) {
           final HierarchicalClassLoader lastClassloader = appClassloaders.get(i);
           if (lastClassloader.sourceEquals(classNames, classesBytes)) {
@@ -140,8 +141,7 @@ class FileReloader extends Reloader {
                                                               classesBytes);
         appClassloaders.add(hierarchicalClassLoader);
       }
-      final String name = classNameFor(mainClassFile);
-      final Class<?> mainClass = hierarchicalClassLoader.loadClass(name);
+      final Class<?> mainClass = hierarchicalClassLoader.loadClass(mainClassFile.className);
       Method main = mainClass.getMethod("main", String[].class);
       return AppEntrypoint.of(main, hierarchicalClassLoader);
     } catch (NoSuchMethodException e) {
@@ -156,16 +156,16 @@ class FileReloader extends Reloader {
     }
   }
 
-  private static @NotNull List<List<JavaFileObject>> getGroupedClassFiles(@NotNull List<JavaFileObject> classFiles) {
+  private static @NotNull List<List<CompiledClass>> getGroupedClassFiles(@NotNull List<CompiledClass> classFiles) {
     // group classFiles by parent outer class: inner classes must be defined in the same classloader as the parent (cl means classloader below)
-    final LinkedHashMap<String, List<JavaFileObject>> clKeyToClassFiles = new LinkedHashMap<>();
+    final LinkedHashMap<String, List<CompiledClass>> clKeyToClassFiles = new LinkedHashMap<>();
     // run in inverse order --> will have entrypoint last, it's the file most likely to be changed
-    for (final JavaFileObject javaFileObject : classFiles.reversed()) {
-      final String clKey = clKey(javaFileObject);
+    for (final CompiledClass classFile : classFiles.reversed()) {
+      final String clKey = clKey(classFile);
       if (!clKeyToClassFiles.containsKey(clKey)) {
         clKeyToClassFiles.put(clKey, new ArrayList<>());
       }
-      clKeyToClassFiles.get(clKey).add(javaFileObject);
+      clKeyToClassFiles.get(clKey).add(classFile);
     }
     // each group will have its own classloader
     return clKeyToClassFiles.values().stream().toList();
@@ -180,11 +180,11 @@ class FileReloader extends Reloader {
 
   // NOTE: $ in classnames is supported but may result in suboptimal groups
   // eg: MyLib$Utils.java, MyLib$Helper.java --> both will end up in the same group MyLib
-  private static String clKey(final JavaFileObject classFile) {
+  private static String clKey(final CompiledClass classFile) {
     // App, App$Message, App$1Class, etc... should have the same key
-    final String name = classFile.toUri().toString().replace(".class", "");
-    final int fileNameStart = name.lastIndexOf('/');
-    final int dollarIndex = name.indexOf("$", Math.max(fileNameStart, 0));
+    final String name = classFile.className;
+    final int simpleNameStart = name.lastIndexOf('.');
+    final int dollarIndex = name.indexOf("$", Math.max(simpleNameStart, 0));
     if (dollarIndex == -1) {
       return name;
     } else {
@@ -202,17 +202,15 @@ class FileReloader extends Reloader {
     }
   }
 
-  // return the fully qualified classname of the compiled file
-  private @Nonnull List<JavaFileObject> compileJavaFile(final @Nonnull Path javaFile, final @Nonnull String classpath) {
-    try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null,
-                                                                               null,
-                                                                               null)) {
+  private @Nonnull List<CompiledClass> compileJavaFile(final @Nonnull Path javaFile, final @Nonnull String classpath) {
+    try (StandardJavaFileManager standardFileManager = compiler.getStandardFileManager(null,
+                                                                                       null,
+                                                                                       null);
+         InMemoryClassManager fileManager = new InMemoryClassManager(standardFileManager)) {
       final DiagnosticCollector<JavaFileObject> diagnosticsCollector = new DiagnosticCollector<>();
-      final Iterable<? extends JavaFileObject> compilationUnits = fileManager.getJavaFileObjectsFromPaths(
+      final Iterable<? extends JavaFileObject> compilationUnits = standardFileManager.getJavaFileObjectsFromPaths(
           List.of(javaFile));
-      final List<@NotNull String> compilationOptions = List.of("-d",
-                                                               COMPILATION_TARGET_DIR.toString(),
-                                                               "-cp",
+      final List<@NotNull String> compilationOptions = List.of("-cp",
                                                                classpath,
                                                                "-sourcepath",
                                                                javaFile.toAbsolutePath().getParent().toString(),
@@ -232,12 +230,12 @@ class FileReloader extends Reloader {
                 javaFile));
       }
       task.analyze();
-      final Iterable<JavaFileObject> generated = (Iterable<JavaFileObject>) task.generate();
+      task.generate();
       final boolean success = diagnosticsCollector.getDiagnostics().stream()
                                                   .noneMatch(d -> d.getKind() == Diagnostic.Kind.ERROR);
       if (success) {
         LOG.info("Successfully compiled {}", javaFile);
-        return Lists.newArrayList(generated);
+        return fileManager.compiledClasses;
       } else {
         final String errorMessage = diagnosticsCollector.getDiagnostics().stream()
                                                         .map(d -> String.format("[%s] %s:%d:%d %s",
@@ -261,25 +259,43 @@ class FileReloader extends Reloader {
     }
   }
 
-  private static @Nonnull byte[] loadClassBytes(final @Nonnull JavaFileObject classFile) {
-    try {
-      final Path classFilePath = Paths.get(classFile.toUri());
-      if (!Files.exists(classFilePath)) {
-        LOG.error("Class file not found: {} for original class object {}",
-                  classFile,
-                  classFile.getName());
-        throw new RuntimeException("Class file not found: %s for original class name %s".formatted(
-            classFile,
-            classFile.getName()));
-      }
-      return Files.readAllBytes(classFilePath);
-    } catch (IOException e) {
-      LOG.error(
-          "Error loading class bytes for {}. You may want to retry. If the error persists, please reach out to support.",
-          classFile.getName(),
-          e);
-      // note: this is not a CompilationException. This is most likely to be an implementation error.
-      throw new CompilationException(e);
+  /**
+   * A class of the app, compiled. It stays in memory: apps that are compiled at the same time can have classes with the
+   * same name. In a folder, one app would overwrite the class of the other.
+   */
+  private static final class CompiledClass extends SimpleJavaFileObject {
+    // for instance com.example.MyClass$Inner
+    private final String className;
+    private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+    private CompiledClass(final String className) {
+      super(URI.create("memory:///" + className.replace('.', '/') + Kind.CLASS.extension), Kind.CLASS);
+      this.className = className;
+    }
+
+    @Override
+    public OutputStream openOutputStream() {
+      bytes.reset();
+      return bytes;
+    }
+  }
+
+  private static final class InMemoryClassManager extends ForwardingJavaFileManager<StandardJavaFileManager> {
+    // in the order of the compiler
+    private final List<CompiledClass> compiledClasses = new ArrayList<>();
+
+    private InMemoryClassManager(final StandardJavaFileManager fileManager) {
+      super(fileManager);
+    }
+
+    @Override
+    public JavaFileObject getJavaFileForOutput(final Location location,
+                                               final String className,
+                                               final JavaFileObject.Kind kind,
+                                               final FileObject sibling) {
+      final CompiledClass compiledClass = new CompiledClass(className);
+      compiledClasses.add(compiledClass);
+      return compiledClass;
     }
   }
 
@@ -375,17 +391,5 @@ class FileReloader extends Reloader {
                                                                                        e.getMessage()), e);
     }
     return cp.toString();
-  }
-
-  /**
-   * convert a JavaFileObject to a className
-   * target/javelit/classes/com/example/MyClass.class -> com.example.MyClass
-   * target/javelit/classes/MyClass.class --> MyClass
-   * compatible with inner classes
-   */
-  private static String classNameFor(final @Nonnull JavaFileObject classFile) {
-    return COMPILATION_TARGET_DIR.toUri().relativize(classFile.toUri()).toString()
-                                 // '/' is always used as a sep by URI.toString(), whether on unix or windows
-                                 .replace('/', '.').replace(".class", "");
   }
 }

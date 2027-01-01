@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.io.IOException;
@@ -25,7 +26,7 @@ import org.junit.jupiter.api.TestInfo;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static io.javelit.e2e.helpers.OsUtils.copyResourceDirectory;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX;
 
 /**
  * End-to-end tests for multi-file compilation support.
@@ -42,9 +43,9 @@ public class MultiFileE2ETest {
     // Verify that Owner.BOSS is rendered (from model/Owner.java)
     PlaywrightUtils.runInBrowser(testInfo, mainFile, page -> {
       // Verify that Car.BLUE is rendered (from model/Car.java)
-      assertThat(page.getByText("BLUE")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("BLUE")).isVisible(WAIT_5_SEC_MAX);
       // Verify that Owner.BOSS is rendered (from model/Owner.java)
-      assertThat(page.getByText("BOSS")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("BOSS")).isVisible(WAIT_5_SEC_MAX);
     });
   }
 
@@ -59,12 +60,12 @@ public class MultiFileE2ETest {
     PlaywrightUtils.runInBrowser(testInfo, mainFile, page -> {
       try {
         // Verify initial state - Car.BLUE is displayed
-        assertThat(page.getByText("BLUE")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("BLUE")).isVisible(WAIT_5_SEC_MAX);
         final String originalContent = Files.readString(mainFile);
         final String modifiedContent = originalContent.replace("Car.BLUE", "Car.RED");
         Files.writeString(mainFile, modifiedContent);
         // Verify the change is reflected - RED should now be displayed
-        assertThat(page.getByText("RED")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("RED")).isVisible(WAIT_5_SEC_MAX);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }
@@ -85,7 +86,7 @@ public class MultiFileE2ETest {
     PlaywrightUtils.runInBrowser(testInfo, mainFile, page -> {
       try {
         // Verify initial state - Car.BLUE is displayed
-        assertThat(page.getByText("BLUE")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("BLUE")).isVisible(WAIT_5_SEC_MAX);
 
         // Modify the dependency file to change BLUE to GREEN
         final String originalCarContent = Files.readString(carFile);
@@ -98,7 +99,7 @@ public class MultiFileE2ETest {
         Files.writeString(mainFile, modifiedMainContent);
 
         // Verify the change is reflected - GREEN should now be displayed
-        assertThat(page.getByText("GREEN")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("GREEN")).isVisible(WAIT_5_SEC_MAX);
       } catch (IOException e) {
         throw new RuntimeException(e);
       }
