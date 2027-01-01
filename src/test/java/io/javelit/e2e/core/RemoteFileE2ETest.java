@@ -13,7 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Page;
@@ -26,12 +32,28 @@ import org.junit.jupiter.api.Test;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static io.javelit.e2e.helpers.PlaywrightUtils.HEADLESS;
 import static io.javelit.e2e.helpers.PortAllocator.getNextAvailablePort;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * End-to-end tests for running remote files via URL with the CLI.
  * NOTE: the classpath used by the command here is the test jvm classpath - this is not the behaviour when calling from the jar but this is ok to ignore for this test
  */
 public class RemoteFileE2ETest {
+
+  /**
+   * Brewpane lists the files of a GitHub folder with the GitHub API, which limits the requests per IP address. The
+   * machines that run the tests on GitHub share their addresses, so the limit can be reached before the test starts.
+   * The CLI then stops, and would stop all the other tests too, because they run in the same process.
+   */
+  private static void assumeGitHubApiIsAvailable() throws Exception {
+    try (final HttpClient client = HttpClient.newHttpClient()) {
+      // this request does not count
+      final HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.github.com/rate_limit")).build();
+      final HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+      final long remaining = response.headers().firstValueAsLong("x-ratelimit-remaining").orElse(0);
+      assumeTrue(remaining >= 10, "GitHub allows only " + remaining + " more requests from this address");
+    }
+  }
 
   @Test
   void testRunRemoteFileViaPlainTextUrl() {
@@ -91,7 +113,8 @@ public class RemoteFileE2ETest {
   }
 
   @Test
-  void testRunRemoteGitHubFolder() {
+  void testRunRemoteGitHubFolder() throws Exception {
+    assumeGitHubApiIsAvailable();
     final int port = getNextAvailablePort();
     final String remoteFolderUrl = "https://github.com/javelit/javelit/tree/main/src/test/resources/multipage-remote";
 
@@ -119,7 +142,8 @@ public class RemoteFileE2ETest {
   }
 
   @Test
-  void testRunRemotePlainGitHubRepoUrl() {
+  void testRunRemotePlainGitHubRepoUrl() throws Exception {
+    assumeGitHubApiIsAvailable();
     final int port = getNextAvailablePort();
     final String repoUrl = "https://github.com/javelit/jeamlit-example-standalone-vanilla";
 
@@ -147,7 +171,8 @@ public class RemoteFileE2ETest {
   }
 
   @Test
-  void testRunRemoteGitHubRepoRootWithTree() {
+  void testRunRemoteGitHubRepoRootWithTree() throws Exception {
+    assumeGitHubApiIsAvailable();
     final int port = getNextAvailablePort();
     final String repoUrl = "https://github.com/javelit/jeamlit-example-standalone-vanilla/tree/main";
 
