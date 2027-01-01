@@ -673,8 +673,30 @@
         localStorage.setItem('javelit-sidebar-collapsed', sidebarCollapsed.toString());
     }
 
+    // The libraries of components come from the internet: they can arrive after the component is drawn, or after a click.
+    // A component waits for its library with this function. A library that could not be loaded is requested again next time.
+    const libraries = new Map();
+
+    function loadLibrary(url) {
+        if (!libraries.has(url)) {
+            libraries.set(url, new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = url;
+                script.onload = () => resolve();
+                script.onerror = () => {
+                    libraries.delete(url);
+                    script.remove();
+                    reject(new Error(`Failed to load ${url}`));
+                };
+                document.head.appendChild(script);
+            }));
+        }
+        return libraries.get(url);
+    }
+
     window.javelit = {
         ...window.javelit,
+        loadLibrary: loadLibrary,
         sendComponentUpdate: function (componentKey, value) {
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
