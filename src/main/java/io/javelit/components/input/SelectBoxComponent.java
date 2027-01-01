@@ -40,7 +40,6 @@ public class SelectBoxComponent<T> extends JtComponent<@Nullable T> {
 
   final String label;
   private final List<T> options;
-  final Integer index;
   private final Function<T, String> formatFunction;
   final String help;
   final @jakarta.annotation.Nullable String placeholder;
@@ -215,7 +214,6 @@ public class SelectBoxComponent<T> extends JtComponent<@Nullable T> {
           builder.onChange);
     this.label = markdownToHtml(builder.label, true);
     this.options = builder.options;
-    this.index = builder.index;
     this.formatFunction = builder.formatFunction;
     this.help = builder.help;
     this.placeholder = builder.placeholder;
@@ -238,6 +236,23 @@ public class SelectBoxComponent<T> extends JtComponent<@Nullable T> {
     final StringWriter writer = new StringWriter();
     renderTemplate.execute(writer, this);
     return writer.toString();
+  }
+
+  // visible to the template engine
+  // The position of the current value, and not of the initial value: the page may have to draw the component again after
+  // the user changed it.
+  @Nullable Integer getCurrentIndex() {
+    for (int i = 0; i < options.size(); i++) {
+      if (Objects.equals(options.get(i), currentValue)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  // visible to the template engine - an option typed by the user, see Builder#acceptNewOptions
+  @Nullable T getNewOption() {
+    return acceptNewOptions && getCurrentIndex() == null ? currentValue : null;
   }
 
   @Override
@@ -294,5 +309,10 @@ public class SelectBoxComponent<T> extends JtComponent<@Nullable T> {
 
   String optionsJson() {
     return toJson(this.options.stream().map(this.formatFunction).toList());
+  }
+
+  @Override
+  protected boolean pageShowsValueOfUser() {
+    return true;
   }
 }

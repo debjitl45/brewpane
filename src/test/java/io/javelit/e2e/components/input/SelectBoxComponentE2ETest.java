@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.components.input;
 
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.List;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import io.javelit.core.Jt;
+import io.javelit.core.JtContainer;
 import io.javelit.core.JtRunnable;
 import io.javelit.e2e.helpers.PlaywrightUtils;
 import org.junit.jupiter.api.Test;
@@ -253,6 +255,53 @@ public class SelectBoxComponentE2ETest {
 
       // Verify custom value is displayed
       assertThat(page.getByText("Tag: important")).isVisible(WAIT_1_SEC_MAX);
+    });
+  }
+
+  @Test
+  void testChoiceIsKeptWhenTheSelectBoxIsRedrawn(TestInfo testInfo) {
+    JtRunnable app = () -> {
+      boolean moved = Jt.button("Move it below").use();
+      if (moved) {
+        Jt.text("The component is below").use();
+      }
+      JtContainer above = Jt.container().key("above").use();
+      JtContainer below = Jt.container().key("below").use();
+      String size = Jt.selectbox("Size", List.of("Small", "Medium", "Large")).use(moved ? below : above);
+      Jt.text("Selected: " + size).use();
+    };
+
+    // Choose the last option
+    // Move the component: it is drawn again
+    // The option is still chosen, in the app and in the page
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      page.locator("jt-selectbox .selectbox-control").click(WAIT_1_SEC_MAX_CLICK);
+      page.locator("jt-selectbox .selectbox-option").nth(2).click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.getByText("Selected: Large")).isVisible(WAIT_1_SEC_MAX);
+
+      page.getByText("Move it below").click(WAIT_1_SEC_MAX_CLICK);
+      assertThat(page.getByText("The component is below")).isVisible(WAIT_1_SEC_MAX);
+
+      assertThat(page.getByText("Selected: Large")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.locator("jt-selectbox .selectbox-value")).hasText("Large");
+    });
+  }
+
+  @Test
+  void testNewOptionIsShown(TestInfo testInfo) {
+    JtRunnable app = () -> {
+      String size = Jt.selectbox("Size", List.of("Small", "Medium")).acceptNewOptions(true).use();
+      Jt.text("Selected: " + size).use();
+    };
+
+    // Type an option that is not in the list. It is typed by a user: it is shown as text, never as HTML
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      page.locator("jt-selectbox .selectbox-control").click(WAIT_1_SEC_MAX_CLICK);
+      page.locator("jt-selectbox .selectbox-search").fill("<b>Huge</b>");
+      page.locator("jt-selectbox .selectbox-search").press("Enter");
+      assertThat(page.getByText("Selected: <b>Huge</b>")).isVisible(WAIT_1_SEC_MAX);
+
+      assertThat(page.locator("jt-selectbox .selectbox-value")).hasText("<b>Huge</b>");
     });
   }
 }

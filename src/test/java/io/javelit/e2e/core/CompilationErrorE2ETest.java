@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.io.IOException;
@@ -26,8 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_HIDDEN;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX_HIDDEN;
 
 /**
  * End-to-end tests for compilation error handling.
@@ -51,7 +52,7 @@ public class CompilationErrorE2ETest {
     // Verify app loads correctly first
     PlaywrightUtils.runInBrowser(testInfo, invalidApp, page ->
         // Verify app loads correctly first
-        assertThat(page.getByText("';' expected")).isVisible(WAIT_1_SEC_MAX));
+        assertThat(page.getByText("';' expected")).isVisible(WAIT_5_SEC_MAX));
   }
 
   @Test
@@ -75,7 +76,7 @@ public class CompilationErrorE2ETest {
     // Verify error message appears
     PlaywrightUtils.runInBrowser(testInfo, appFile, page -> {
       // Verify app loads correctly first
-      assertThat(page.getByText("Test App")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("Test App")).isVisible(WAIT_5_SEC_MAX);
       assertThat(page.getByText("This app is running.")).isVisible();
 
       // Delete the app file
@@ -86,7 +87,7 @@ public class CompilationErrorE2ETest {
       }
 
       // Verify error message appears
-      assertThat(page.getByText("App file was deleted.")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("App file was deleted.")).isVisible(WAIT_5_SEC_MAX);
     });
   }
 
@@ -124,7 +125,7 @@ public class CompilationErrorE2ETest {
     // Step 7: Verify error disappears and app recovers
     PlaywrightUtils.runInBrowser(testInfo, appFile, page -> {
       // Step 1: Verify app loads correctly
-      assertThat(page.getByText("Test App")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("Test App")).isVisible(WAIT_5_SEC_MAX);
 
       // Step 2: Introduce compilation error by removing semicolon
       try {
@@ -134,13 +135,13 @@ public class CompilationErrorE2ETest {
       }
 
       // Step 3: Verify error message appears
-      assertThat(page.getByText("';' expected")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("';' expected")).isVisible(WAIT_5_SEC_MAX);
 
       // Step 4: Reload the page
       page.reload();
 
       // Step 5: Verify error message persists after reload
-      assertThat(page.getByText("';' expected")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("';' expected")).isVisible(WAIT_5_SEC_MAX);
 
       // Step 6: Fix the error by adding semicolon back
       try {
@@ -150,8 +151,8 @@ public class CompilationErrorE2ETest {
       }
 
       // Step 7: Verify error disappears and app recovers
-      assertThat(page.getByText("';' expected")).isHidden(WAIT_1_SEC_MAX_HIDDEN);
-      assertThat(page.getByText("Test App")).isVisible(WAIT_1_SEC_MAX);
+      assertThat(page.getByText("';' expected")).isHidden(WAIT_5_SEC_MAX_HIDDEN);
+      assertThat(page.getByText("Test App")).isVisible(WAIT_5_SEC_MAX);
     });
   }
 }

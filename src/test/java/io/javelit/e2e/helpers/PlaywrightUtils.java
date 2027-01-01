@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.helpers;
 
 import java.lang.reflect.Method;
@@ -64,6 +65,8 @@ public final class PlaywrightUtils {
       1000);
   public static final LocatorAssertions.IsHiddenOptions WAIT_1_SEC_MAX_HIDDEN = new LocatorAssertions.IsHiddenOptions().setTimeout(
       1000);
+  public static final LocatorAssertions.IsHiddenOptions WAIT_5_SEC_MAX_HIDDEN = new LocatorAssertions.IsHiddenOptions().setTimeout(
+      5000);
   public static final LocatorAssertions.IsHiddenOptions WAIT_10_MS_MAX_HIDDEN = new LocatorAssertions.IsHiddenOptions().setTimeout(
       10);
   public static final LocatorAssertions.HasClassOptions WAIT_1_SEC_MAX_CLASS = new LocatorAssertions.HasClassOptions().setTimeout(
@@ -74,7 +77,6 @@ public final class PlaywrightUtils {
       1000);
 
   public static final Locator.ClickOptions WAIT_1_SEC_MAX_CLICK = new Locator.ClickOptions().setTimeout(1000);
-  public static final Locator.ClickOptions WAIT_100_MS_MAX_CLICK = new Locator.ClickOptions().setTimeout(100);
 
   public static final LocatorAssertions.HasCountOptions WAIT_1_SEC_MAX_COUNT = new LocatorAssertions.HasCountOptions().setTimeout(1000);
 

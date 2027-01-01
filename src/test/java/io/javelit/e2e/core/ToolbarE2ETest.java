@@ -13,9 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.util.Arrays;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.assertions.LocatorAssertions;
@@ -25,6 +28,7 @@ import io.javelit.e2e.helpers.PlaywrightUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
+import static com.google.common.base.Preconditions.checkState;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_MS_MAX_HIDDEN;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
@@ -39,13 +43,15 @@ public class ToolbarE2ETest {
 
   @Test
   void testToolbarLoadingAndMenuFunctionality(TestInfo testInfo) {
+    // each run of the app waits until the test has seen the spinner
+    final Semaphore spinnerSeen = new Semaphore(0);
     JtRunnable app = () -> {
-      Thread.sleep(1000);
+      checkState(spinnerSeen.tryAcquire(30, TimeUnit.SECONDS), "The test did not see the spinner.");
       Jt.text("App loaded successfully").use();
     };
 
     // Test 1: Loading spinner should be visible initially
-    // Test 2: Spinner should disappear after 1500ms max (add some buffer)
+    // Test 2: Spinner should disappear when the run ends
     // Test 3: Menu button should be visible
     // Test 4: Clicking rerun should show spinner again
     // Wait for rerun to complete
@@ -55,7 +61,8 @@ public class ToolbarE2ETest {
       assertThat(page.locator("jt-status-widget")).isVisible(WAIT_1_SEC_MAX);
       assertThat(page.locator(".status-spinner")).isVisible(WAIT_1_SEC_MAX);
 
-      // Test 2: Spinner should disappear after 1500ms max (add some buffer)
+      // Test 2: Spinner should disappear when the run ends
+      spinnerSeen.release();
       assertThat(page.locator("jt-status-widget")).isHidden(new LocatorAssertions.IsHiddenOptions().setTimeout(2000));
 
       // Test 3: Menu button should be visible
@@ -69,6 +76,7 @@ public class ToolbarE2ETest {
       page.getByText("Rerun").click(WAIT_1_SEC_MAX_CLICK);
       assertThat(page.locator("jt-status-widget")).isVisible(WAIT_1_SEC_MAX);
       // Wait for rerun to complete
+      spinnerSeen.release();
       assertThat(page.locator("jt-status-widget")).isHidden(new LocatorAssertions.IsHiddenOptions().setTimeout(2000));
 
       // Test 5: Settings modal functionality

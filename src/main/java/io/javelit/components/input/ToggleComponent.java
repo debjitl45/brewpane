@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.components.input;
 
 import java.io.StringWriter;
@@ -164,5 +165,10 @@ public final class ToggleComponent extends JtComponent<@NotNull Boolean> {
   protected TypeReference<@NotNull Boolean> getTypeReference() {
     return new TypeReference<>() {
     };
+  }
+
+  @Override
+  protected boolean pageShowsValueOfUser() {
+    return true;
   }
 }

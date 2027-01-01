@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.components.chart;
 
 import io.javelit.components.chart.EchartsComponent;
@@ -23,10 +24,12 @@ import org.icepear.echarts.Bar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * End-to-end tests for EchartsComponent.
@@ -76,6 +79,23 @@ public class EchartsComponentE2ETest {
 
       // Check that canvas element exists (ECharts renders to canvas)
       assertThat(page.locator("jt-echarts canvas")).isVisible(WAIT_1_SEC_MAX);
+    });
+  }
+
+  @ParameterizedTest
+  @EnumSource(EchartsComponent.Theme.class)
+  void testThemeIsLoaded(final EchartsComponent.Theme theme, final TestInfo testInfo) {
+    JtRunnable app = () -> Jt.echarts(new Bar().addXAxis(new String[]{"Mon"}).addYAxis().addSeries("Sales", new Number[]{120}))
+                             .theme(theme)
+                             .use();
+
+    // If the file of a theme is not found, the chart is drawn with the colors of the default theme
+    PlaywrightUtils.runInBrowser(testInfo, app, page -> {
+      assertThat(page.locator("jt-echarts canvas")).isVisible(WAIT_1_SEC_MAX);
+      final Object loaded = page.evaluate("""
+          () => customElements.get('jt-echarts').registeredThemes.has(document.querySelector('jt-echarts').theme)
+          """);
+      assertEquals(true, loaded, "The file of the theme " + theme + " was not loaded.");
     });
   }
 }

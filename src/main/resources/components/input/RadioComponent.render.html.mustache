@@ -13,15 +13,16 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 }}
+{{! Modified for Brewpane by Debjit Karmakar. See the NOTICE file. }}
 <jt-radio
         label="{{ label }}"
         options-json="{{ optionsJson }}"
     {{#captionsJson}}
         captions-json="{{ captionsJson }}"
     {{/captionsJson}}
-    {{#index}}
-        index="{{index}}"
-    {{/index}}
+    {{#getCurrentIndex}}
+        index="{{getCurrentIndex}}"
+    {{/getCurrentIndex}}
         component-key="{{getInternalKey}}"
     {{#help}}
         help="{{help}}"

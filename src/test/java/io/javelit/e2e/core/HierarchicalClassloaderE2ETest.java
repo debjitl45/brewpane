@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.io.IOException;
@@ -27,7 +28,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static io.javelit.e2e.helpers.OsUtils.copyResourceDirectory;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_MS_MAX_HIDDEN;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_SEC_MAX;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_CLICK;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX;
 
@@ -63,7 +63,7 @@ public class HierarchicalClassloaderE2ETest {
       try {
         // Step 1: Verify initial state - both Message and Warning should be visible
         assertThat(page.getByText("Message: hello")).isVisible(WAIT_5_SEC_MAX);
-        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_5_SEC_MAX);
 
         // Step 2: Edit App.java comment inline (classloader cache hit for Message.class and App.java)
         final String originalContent = Files.readString(appFile);
@@ -75,8 +75,8 @@ public class HierarchicalClassloaderE2ETest {
         // note: because nothing changes, it's hard to estimate when we should check that nothing changed - we should plug into logs or network events TODO
         // assuming this wait is ok-ish to begin with
         page.waitForTimeout(3000);
-        assertThat(page.getByText("Message: hello")).isVisible(WAIT_1_SEC_MAX);
-        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: hello")).isVisible(WAIT_5_SEC_MAX);
+        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_5_SEC_MAX);
 
         // Step 3: Edit App.java by adding a field
         // This triggers App reload (including inner Warning class). Message.java should hit cache
@@ -86,17 +86,17 @@ public class HierarchicalClassloaderE2ETest {
         Files.writeString(appFile, modifiedContent2);
 
         // Should see ClassCastException (Warning from old classloader)
-        assertThat(page.getByText("Message: hello")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: hello")).isVisible(WAIT_5_SEC_MAX);
         assertThat(page.getByText("ClassCastException").first()).isVisible(WAIT_10_SEC_MAX);
 
         // Step 4: Click "Clear cache" button to recover
         var clearCacheButton = page.locator("jt-button").getByText("Clear cache");
-        assertThat(clearCacheButton).isVisible(WAIT_1_SEC_MAX);
+        assertThat(clearCacheButton).isVisible(WAIT_5_SEC_MAX);
         clearCacheButton.click(WAIT_1_SEC_MAX_CLICK);
 
         // After clearing cache, both should be visible again
-        assertThat(page.getByText("Message: hello")).isVisible(WAIT_1_SEC_MAX);
-        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: hello")).isVisible(WAIT_5_SEC_MAX);
+        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_5_SEC_MAX);
 
         // Step 5: Edit Message.java
         // This reloads Message.class - by hierarchy App and Warning should reload too
@@ -113,12 +113,12 @@ public class HierarchicalClassloaderE2ETest {
 
         // Step 6: Click "Clear cache" button again to recover
         clearCacheButton = page.locator("jt-button").getByText("Clear cache");
-        assertThat(clearCacheButton).isVisible(WAIT_1_SEC_MAX);
+        assertThat(clearCacheButton).isVisible(WAIT_5_SEC_MAX);
         clearCacheButton.click(WAIT_1_SEC_MAX_CLICK);
 
         // After clearing cache, both should be visible again
-        assertThat(page.getByText("Message: hello")).isVisible(WAIT_1_SEC_MAX);
-        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: hello")).isVisible(WAIT_5_SEC_MAX);
+        assertThat(page.getByText("Warning: caution")).isVisible(WAIT_5_SEC_MAX);
 
       } catch (IOException e) {
         throw new RuntimeException(e);

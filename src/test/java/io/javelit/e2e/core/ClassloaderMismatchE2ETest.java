@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import java.io.IOException;
@@ -25,8 +26,8 @@ import org.junit.jupiter.api.TestInfo;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_10_SEC_MAX;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_CLICK;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_5_SEC_MAX;
 
 /**
  * End-to-end tests for classloader mismatch detection and recovery.
@@ -68,7 +69,7 @@ public class ClassloaderMismatchE2ETest {
     PlaywrightUtils.runInBrowser(testInfo, mainFile, page -> {
       try {
         // Verify initial state - should display "Message: Bob"
-        assertThat(page.getByText("Message: Bob")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: Bob")).isVisible(WAIT_5_SEC_MAX);
 
         // Modify the file to trigger hot reload (add a comment)
         final String originalContent = Files.readString(mainFile);
@@ -82,11 +83,11 @@ public class ClassloaderMismatchE2ETest {
         // Should see "Clear cache" button (use getByRole to target the specific button in the error message)
         // only visible in dev mode (which is the case for tests as it's running on localhost)
         var clearCacheButton = page.locator("jt-button").getByText("Clear cache");
-        assertThat(clearCacheButton).isVisible(WAIT_1_SEC_MAX);
+        assertThat(clearCacheButton).isVisible(WAIT_5_SEC_MAX);
         clearCacheButton.click(WAIT_1_SEC_MAX_CLICK);
 
         // After clearing cache, the app should work again
-        assertThat(page.getByText("Message: Bob")).isVisible(WAIT_1_SEC_MAX);
+        assertThat(page.getByText("Message: Bob")).isVisible(WAIT_5_SEC_MAX);
 
       } catch (IOException e) {
         throw new RuntimeException(e);

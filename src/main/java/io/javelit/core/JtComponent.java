@@ -258,6 +258,17 @@ public abstract class JtComponent<T> {
     this.currentValue = (T) valueUpdate;
   }
 
+  /**
+   * Returns {@code true} if the page already shows the value that the user chose, before the app runs again.
+   * Then the component is not drawn again after each change, and it keeps the focus of the keyboard.
+   * <p>
+   * Keep {@code false} if the server can change the value sent by the page, for instance to put it between a minimum and
+   * a maximum: the page must be updated with the value of the server.
+   */
+  protected boolean pageShowsValueOfUser() {
+    return false;
+  }
+
   // convert the frontend value to the java representation
   // in most cases the components T is json serializable and this method should not be overridden
   // components that maintain not json-serializable states may need to override this method

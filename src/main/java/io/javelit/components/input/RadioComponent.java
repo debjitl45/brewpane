@@ -40,7 +40,6 @@ public class RadioComponent<T> extends JtComponent<@Nullable T> {
 
   final String label;
   private final List<T> options;
-  final Integer index;
   private final Function<T, String> formatFunction;
   final String help;
   final boolean disabled;
@@ -210,7 +209,6 @@ public class RadioComponent<T> extends JtComponent<@Nullable T> {
           builder.onChange);
     this.label = markdownToHtml(builder.label, true);
     this.options = builder.options;
-    this.index = builder.index;
     this.formatFunction = builder.formatFunction;
     this.help = builder.help;
     this.disabled = builder.disabled;
@@ -233,6 +231,18 @@ public class RadioComponent<T> extends JtComponent<@Nullable T> {
     final StringWriter writer = new StringWriter();
     renderTemplate.execute(writer, this);
     return writer.toString();
+  }
+
+  // visible to the template engine
+  // The position of the current value, and not of the initial value: the page may have to draw the component again after
+  // the user changed it.
+  @Nullable Integer getCurrentIndex() {
+    for (int i = 0; i < options.size(); i++) {
+      if (Objects.equals(options.get(i), currentValue)) {
+        return i;
+      }
+    }
+    return null;
   }
 
   @Override
@@ -279,5 +289,10 @@ public class RadioComponent<T> extends JtComponent<@Nullable T> {
 
   String captionsJson() {
     return toJson(this.captions);
+  }
+
+  @Override
+  protected boolean pageShowsValueOfUser() {
+    return true;
   }
 }

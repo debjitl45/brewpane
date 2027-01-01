@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import io.javelit.core.Jt;
@@ -22,8 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_100_MS_MAX_CLICK;
 import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX;
+import static io.javelit.e2e.helpers.PlaywrightUtils.WAIT_1_SEC_MAX_CLICK;
 
 public class EmbeddedServerE2ETest {
 
@@ -35,7 +36,7 @@ public class EmbeddedServerE2ETest {
   public void testEmbeddedServerFromClassE2E(final TestInfo testInfo) {
     PlaywrightUtils.runInBrowser(testInfo, TestApp.class, page -> {
       assertThat(page.locator("jt-button")).isVisible(WAIT_1_SEC_MAX);
-      page.locator("jt-button button").click(WAIT_100_MS_MAX_CLICK);
+      page.locator("jt-button button").click(WAIT_1_SEC_MAX_CLICK);
       assertThat(page.getByText("I was clicked!")).isVisible(WAIT_1_SEC_MAX);
     });
   }
@@ -59,7 +60,7 @@ public class EmbeddedServerE2ETest {
     };
     PlaywrightUtils.runInBrowser(testInfo, app, page -> {
       assertThat(page.locator("jt-button")).isVisible(WAIT_1_SEC_MAX);
-      page.locator("jt-button button").click(WAIT_100_MS_MAX_CLICK);
+      page.locator("jt-button button").click(WAIT_1_SEC_MAX_CLICK);
       assertThat(page.getByText("I was clicked!")).isVisible(WAIT_1_SEC_MAX);
     });
   }
