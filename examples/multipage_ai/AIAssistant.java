@@ -1,7 +1,7 @@
 /// usr/bin/env jbang "$0" "$@" ; exit $?
 
 //REPOS mavencentral,jitpack
-//DEPS com.github.debjitl45:brewpane:1.0.0
+//DEPS com.github.debjitl45:brewpane:1.0.1
 //DEPS dev.langchain4j:langchain4j:0.36.2
 //DEPS dev.langchain4j:langchain4j-ollama:0.36.2
 // Modified for Brewpane by Debjit Karmakar. See the NOTICE file.

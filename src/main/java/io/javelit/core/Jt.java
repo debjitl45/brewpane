@@ -132,7 +132,7 @@ public final class Jt {
    *     <li>You cannot modify the value of a component that has not been rendered with a {@code .key()} in the session yet.</li>
    *     <li>You cannot modify the value of a component that has already been rendered in the current app run.</li>
    * </ul>
-   * Learn more in the <a href="https://docs.javelit.io/develop/concepts/design/buttons#buttons-to-modify-or-reset-other-widgets">modify widget examples</a>.
+   * To change a component after it was rendered, do it in the callback of a button: see the example below.
    * <p>
    * This method validates that the provided value is of the correct type and respects constraints if any (for instance, value range).
    * <p>
@@ -156,7 +156,7 @@ public final class Jt {
    * Put values in this map that are meant to be shared across all users.
    * For instance: database long-lived connections, ML models loaded weights, etc...
    * <p>
-   * See <a href="https://docs.javelit.io/get-started/fundamentals/advanced-concepts#caching">documentation</a>.
+   * See <a href="https://github.com/debjitl45/brewpane#how-it-works">How it works</a>.
    * <p>
    * Examples:
    * Caching expensive computations

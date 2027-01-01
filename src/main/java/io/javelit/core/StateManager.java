@@ -260,8 +260,8 @@ final class StateManager {
                   """
                       Cannot update the value of component with key `%s`. The component has already been rendered in the current run. \s
                       Component state updates must happen before the component is rendered with .use(). \s
-                      Consider moving Jt.updateComponentState(...) to before the component's .use() call, or use a button/callback to update on the next run. \s
-                      See https://docs.javelit.io/develop/concepts/design/buttons#buttons-to-modify-or-reset-other-widgets
+                      Consider moving Jt.setComponentState(...) to before the component's .use() call, or use a button/callback to update on the next run. \s
+                      See https://github.com/debjitl45/brewpane/blob/main/snippetFiles/UpdateStateApp.java
                       """,
                   userKey);
     final AppExecution lastExecution = LAST_EXECUTIONS.get(currentExecution.sessionId);
