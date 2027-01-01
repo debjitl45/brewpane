@@ -13,10 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -26,8 +31,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class BuildSystemTest {
 
   /**
+   * An app can declare Brewpane, or the original Javelit, for the IDE. The app must run with the classes of the CLI only:
+   * a second copy of the same classes in the classpath could be loaded instead.
+   */
+  @Test
+  void dependencyOfTheAppOnTheLibraryItselfIsIgnored(@TempDir Path dir) throws Exception {
+    final Path app = dir.resolve("App.java");
+    Files.writeString(app, "public class App { public static void main(String[] args) { } }");
+    final String onlyTheCli = BuildSystem.FATJAR_AND_JBANG.obtainClasspath(app);
+
+    Files.writeString(app, """
+        //DEPS com.github.debjitl45:brewpane:1.0.0
+        //DEPS io.javelit:javelit:0.89.0
+        public class App { public static void main(String[] args) { } }
+        """);
+
+    assertThat(BuildSystem.FATJAR_AND_JBANG.obtainClasspath(app)).isEqualTo(onlyTheCli);
+  }
+
+  /**
    * Test version comparison logic using reflection to access the private method.
-   * This tests the semantic version comparison used to validate Javelit dependency versions.
+   * This tests the semantic version comparison used to validate Brewpane dependency versions.
    */
   @ParameterizedTest
   @MethodSource("versionComparisonTestCases")
@@ -81,7 +105,7 @@ public class BuildSystemTest {
   @MethodSource("versionExtractionTestCases")
   void testVersionExtraction(String dependency, String expectedVersion) {
     // Simulate the version extraction logic from BuildSystem
-    String extractedVersion = dependency.substring("io.javelit:javelit:".length());
+    String extractedVersion = dependency.substring("com.github.debjitl45:brewpane:".length());
     int colonIndex = extractedVersion.indexOf(':');
     if (colonIndex != -1) {
       extractedVersion = extractedVersion.substring(0, colonIndex);
@@ -95,19 +119,19 @@ public class BuildSystemTest {
   private static Stream<Arguments> versionExtractionTestCases() {
     return Stream.of(
         // Simple version
-        Arguments.of("io.javelit:javelit:0.58.0", "0.58.0"),
-        Arguments.of("io.javelit:javelit:1.0.0", "1.0.0"),
+        Arguments.of("com.github.debjitl45:brewpane:0.58.0", "0.58.0"),
+        Arguments.of("com.github.debjitl45:brewpane:1.0.0", "1.0.0"),
 
         // Version with snapshot
-        Arguments.of("io.javelit:javelit:1.0.0-SNAPSHOT", "1.0.0-SNAPSHOT"),
+        Arguments.of("com.github.debjitl45:brewpane:1.0.0-SNAPSHOT", "1.0.0-SNAPSHOT"),
 
         // Version with classifier
-        Arguments.of("io.javelit:javelit:0.58.0:all", "0.58.0"),
-        Arguments.of("io.javelit:javelit:0.58.0:classifier", "0.58.0"),
+        Arguments.of("com.github.debjitl45:brewpane:0.58.0:all", "0.58.0"),
+        Arguments.of("com.github.debjitl45:brewpane:0.58.0:classifier", "0.58.0"),
 
         // Version with classifier and type
-        Arguments.of("io.javelit:javelit:0.58.0:all@fatjar", "0.58.0"),
-        Arguments.of("io.javelit:javelit:1.0.0-SNAPSHOT:all@jar", "1.0.0-SNAPSHOT")
+        Arguments.of("com.github.debjitl45:brewpane:0.58.0:all@fatjar", "0.58.0"),
+        Arguments.of("com.github.debjitl45:brewpane:1.0.0-SNAPSHOT:all@jar", "1.0.0-SNAPSHOT")
     );
   }
 }

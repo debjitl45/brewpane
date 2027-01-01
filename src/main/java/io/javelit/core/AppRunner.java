@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.core;
 
 import java.lang.reflect.InvocationTargetException;
@@ -274,7 +275,7 @@ final class AppRunner {
         exceptionSimpleName + " " + errorMessage);
     final String chatGptLink = "https://chatgpt.com/?q=" + percentEncode(String.join("\n",
                                                                                      List.of(
-                                                                                         "Help me fix the following issue. I use Java Javelit and got:",
+                                                                                         "Help me fix the following issue. I use Java Brewpane (a fork of Javelit) and got:",
                                                                                          exceptionSimpleName,
                                                                                          errorMessage,
                                                                                          stackTrace)));

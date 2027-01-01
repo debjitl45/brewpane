@@ -1,0 +1,3 @@
+# JitPack builds the jar from a Git tag with "./mvnw install -DskipTests"
+jdk:
+  - openjdk21

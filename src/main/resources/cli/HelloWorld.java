@@ -1,18 +1,16 @@
-
-
+// Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 import io.javelit.core.Jt;
 
 public class HelloWorld {
 
   public static void main(String[] args) {
-    Jt.title("Welcome to Javelit! \uD83D\uDEA1").use();
-    Jt.markdown("Javelit is an open-source Java app framework built specifically for fast app development.   "
-                + "Build your next data app, back-office, internal tool, or demo with Javelit!").use();
+    Jt.title("Welcome to Brewpane! \u2615").use();
+    Jt.markdown("Brewpane is an open-source Java app framework built specifically for fast app development.   "
+                + "Build your next data app, back-office, internal tool, or demo with Brewpane!").use();
     Jt.markdown("""
                     ## Want to learn more?
-                    - Check out [javelit.io](https://javelit.io)
-                    - Jump into our [documentation](https://docs.javelit.io)
-                    - Ask a question in the [community forum](https://github.com/javelit/javelit/discussions)
+                    - Check out [Brewpane on GitHub](https://github.com/debjitl45/brewpane)
+                    - Jump into the [documentation of Javelit](https://docs.javelit.io): Brewpane is a fork of it, and the basics are the same
                     
                     ## Start building
                     - Create [your first app](https://docs.javelit.io/get-started/tutorials/create-an-app)!
@@ -31,7 +29,7 @@ public class HelloWorld {
                     ```java
                     boolean showTable = Jt.checkbox("Show table").use();
                     if (showTable) {
-                      Jt.table(List.of(Map.of("Name", "Javelit", "age", 1), Map.of("Name", "Streamlit", "age", 6))).use();
+                      Jt.table(List.of(Map.of("Name", "Brewpane", "age", 1), Map.of("Name", "Streamlit", "age", 6))).use();
                     }
                     ```
                     """).use();

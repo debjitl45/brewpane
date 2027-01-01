@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.cli;
 
 import java.awt.*;
@@ -43,19 +44,19 @@ import static com.google.common.base.Preconditions.checkArgument;
 import static io.javelit.core.utils.LangUtils.optional;
 
 
-@Command(name = "javelit",
+@Command(name = "brewpane",
     mixinStandardHelpOptions = true,
     versionProvider = Cli.JavelitVersionProvider.class,
-    description = "Javelit, a Streamlit-like framework for Java")
+    description = "Brewpane, a Streamlit-like framework for Java")
 public class Cli implements Callable<Integer> {
 
   private static final Logger LOG = LoggerFactory.getLogger(Cli.class);
 
-  @Command(name = "run", description = "Run a Javelit application")
+  @Command(name = "run", description = "Run a Brewpane application")
   static class RunCommand implements Callable<Integer> {
 
     @SuppressWarnings("unused") @Parameters(index = "0", description = """
-        The Javelit app Java file to run. Supported:
+        The Brewpane app Java file to run. Supported:
         (0) A local file path
         (1) A direct link to a text/plain .java file
           e.g. https://raw.githubusercontent.com/user/repo/branch/file.java
@@ -97,8 +98,8 @@ public class Cli implements Callable<Integer> {
     @SuppressWarnings("unused")
     @Option(names = {"--base-path"},
         description = """
-            URL path prefix where the Javelit app is served. By default, Javelit expects to be served at the root "/".
-            For instance, if Javelit is served behind a proxy at example.com/behind/proxy, use "--base-path=/behind/proxy".
+            URL path prefix where the Brewpane app is served. By default, Brewpane expects to be served at the root "/".
+            For instance, if Brewpane is served behind a proxy at example.com/behind/proxy, use "--base-path=/behind/proxy".
             This setting is not necessary if the proxy sets the X-Forwarded-Prefix header.
             When using --base-path, if you need to access the app on localhost directly (not behind the proxy), pass the ?ignoreBasePath=true query parameter. Eg: localhost:8080/?ignoreBasePath=true
             In dev mode, the browser automatically opens with ?ignoreBasePath=true.
@@ -145,7 +146,7 @@ public class Cli implements Callable<Integer> {
         javaFilePath = Paths.get(appPath);
       }
 
-      LOG.info("Starting Javelit on file {}", javaFilePath.toAbsolutePath());
+      LOG.info("Starting Brewpane on file {}", javaFilePath.toAbsolutePath());
       if (!Files.exists(javaFilePath)) {
         LOG.error("File not found: {}", javaFilePath.toAbsolutePath());
         return 1;

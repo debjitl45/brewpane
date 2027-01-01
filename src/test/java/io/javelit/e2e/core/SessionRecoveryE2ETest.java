@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/* Modified for Brewpane by Debjit Karmakar. See the NOTICE file. */
 package io.javelit.e2e.core;
 
 import io.javelit.e2e.helpers.PlaywrightUtils;
@@ -55,13 +56,13 @@ public class SessionRecoveryE2ETest {
       // 2. Close WebSocket from JavaScript
       page.evaluate("() => { if (window.javelit.debug_ws) window.javelit.debug_ws.close(); }");
       // 3. disconnected modal appears
-      assertThat(page.getByText("Unable to connect to the Javelit server.")).isVisible(WAIT_5_SEC_MAX);
+      assertThat(page.getByText("Unable to connect to the Brewpane server.")).isVisible(WAIT_5_SEC_MAX);
       // the app is still running, messages are queued
       for (int i = 0; i < 10; i++) {
         assertThat(page.getByText("text " + i)).isVisible(WAIT_5_SEC_MAX);
       }
       assertThat(page.getByText("HAHA")).isVisible(WAIT_5_SEC_MAX);
-      assertThat(page.getByText("Unable to connect to the Javelit server.")).not().isVisible(WAIT_10_MS_MAX);
+      assertThat(page.getByText("Unable to connect to the Brewpane server.")).not().isVisible(WAIT_10_MS_MAX);
     });
   }
 }

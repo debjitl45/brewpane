@@ -1,6 +1,8 @@
 /// usr/bin/env jbang "$0" "$@" ; exit $?
 
-//DEPS io.javelit:javelit:0.89.0
+//REPOS mavencentral,jitpack
+//DEPS com.github.debjitl45:brewpane:1.0.0
+// Modified for Brewpane by Debjit Karmakar. See the NOTICE file.
 // NOTE: this example is a work in progress - the echarts-java project support for maps is limited at the moment
 package map;
 
